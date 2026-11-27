@@ -76,8 +76,8 @@ function PageDiner({ openReserve }) {
             Of iets te <span className="em">organiseren?</span>
           </h2>
           <p className="lede">
-            Of het nu een verjaardag is, een bruiloft, een personeelsuitje of een Brabantse
-            koffietafel, bel ons, dan maken we er iets van. Voor bedrijven in Etten-Leur
+            Of het nu een verjaardag is, een bruiloft, een personeelsuitje of een high tea,
+            bel ons, dan maken we er iets van. Voor bedrijven in Etten-Leur
             bezorgen we doordeweeks lunch en vergaderpakketten.
           </p>
 
@@ -88,9 +88,11 @@ function PageDiner({ openReserve }) {
               <p>De hele zaak voor jullie, of een afgescheiden hoek. We denken graag mee.</p>
               <ul>
                 <li>Warm of koud buffet, op maat samengesteld</li>
-                <li>Brabantse koffietafel met broodjes & soep</li>
-                <li>Geluidsinstallatie & DJ op aanvraag</li>
-                <li>Vanaf 15 personen, kleinere groep? ook ok.</li>
+                <li>High tea</li>
+                <li>Geluidsinstallatie voor achtergrondmuziek</li>
+                <li>DJ op aanvraag</li>
+                <li>Besloten feesten vanaf 60 personen</li>
+                <li>Buffetten en high tea vanaf 40 personen</li>
               </ul>
               <a className="read-link" href={`mailto:${window.BRAND.email}?subject=Aanvraag besloten feest`} style={{ marginTop: 8 }}>
                 Doe een aanvraag <IconArrow />

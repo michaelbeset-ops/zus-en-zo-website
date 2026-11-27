@@ -128,7 +128,7 @@ function Intro() {
           lunch en goede koffie tot een high tea. Bij Zus &amp; Zo draait alles om samen genieten,
           lekker bijkletsen en tijd voor elkaar.
         </p>
-        <p className="signature">Met liefs, het team van Zus &amp; Zo</p>
+        <p className="signature">Liefs, Zus &amp; Zo</p>
       </div>
     </section>
   );
@@ -394,7 +394,7 @@ function HoursAndImpression() {
     <section className="hours-section">
       <div className="container hours-grid hours-grid-photo">
         <figure className="hours-photo">
-          <img src="assets/Schermafbeelding 2026-05-22 162823.png" alt="Het team van Zus & Zo voor de zaak aan het Raadhuisplein" loading="lazy" />
+          <img src="assets/interieur-kerst.jpg" alt="Het interieur van Zus & Zo met gedekte tafels en een kerstboom" loading="lazy" />
         </figure>
         <div className="hours-info">
         <div className="hours-text">
