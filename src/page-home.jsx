@@ -31,7 +31,7 @@ function Hero({ go, openReserve }) {
       <window.PageHero
         full
         image="assets/interieur-kerst-hd.jpg"
-        srcSet="assets/interieur-kerst-1200.jpg 1200w, assets/interieur-kerst-hd.jpg 1920w"
+        srcSet="assets/interieur-kerst-1200.jpg 1200w, assets/interieur-kerst-hd.jpg 2000w"
         alt="Interieur van Zus & Zo met gedekte tafels, de bar en een kerstboom"
         titleNode={
           <React.Fragment>
