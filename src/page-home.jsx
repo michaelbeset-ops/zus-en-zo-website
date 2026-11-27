@@ -30,9 +30,9 @@ function Hero({ go, openReserve }) {
     <React.Fragment>
       <window.PageHero
         full
-        image="assets/interieur-hd.jpg"
-        srcSet="assets/interieur-1200.jpg 1200w, assets/interieur-hd.jpg 2000w"
-        alt="Interieur Zus & Zo met paarse luchter, houten bar en bloemen"
+        image="assets/interieur-kerst-hd.jpg"
+        srcSet="assets/interieur-kerst-1200.jpg 1200w, assets/interieur-kerst-hd.jpg 1920w"
+        alt="Interieur van Zus & Zo met gedekte tafels, de bar en een kerstboom"
         titleNode={
           <React.Fragment>
             Een tafel<br/>
@@ -394,7 +394,7 @@ function HoursAndImpression() {
     <section className="hours-section">
       <div className="container hours-grid hours-grid-photo">
         <figure className="hours-photo">
-          <img src="assets/interieur-kerst.jpg" alt="Het interieur van Zus & Zo met gedekte tafels en een kerstboom" loading="lazy" />
+          <img src="assets/Schermafbeelding 2026-05-22 162823.png" alt="Het team van Zus & Zo voor de zaak aan het Raadhuisplein" loading="lazy" />
         </figure>
         <div className="hours-info">
         <div className="hours-text">
