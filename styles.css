@@ -1106,8 +1106,10 @@ a { color: inherit; text-decoration: none; }
   min-width: 36px;
 }
 .vac-cta {
-  display: inline-flex; align-items: center; gap: 14px;
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 14px;
 }
+main .vac-cta .vac-mail a { overflow-wrap: normal; }
+.vac-cta .nav-cta { white-space: nowrap; overflow-wrap: normal; flex-shrink: 0; }
 
 /* Hours + impression strip */
 .hours-section { padding: 96px 0; }
@@ -1380,7 +1382,7 @@ a { color: inherit; text-decoration: none; }
 .contact-hero .lede { font-size: 18px; line-height: 1.6; color: var(--ink-soft); max-width: 48ch; }
 
 .contact-grid {
-  display: grid; gap: 48px; padding: 32px 0 80px;
+  display: grid; gap: 48px; padding-top: 32px; padding-bottom: 80px;
   grid-template-columns: 1fr;
 }
 @media (min-width: 900px) {
