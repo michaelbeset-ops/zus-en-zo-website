@@ -2454,3 +2454,247 @@ body { background: var(--cream); }
 }
 .sub-hero-card .pickup-badge strong { font-size: 17px; }
 .sub-hero-card .pickup-badge span { font-size: 13.5px; }
+
+/* ============================================================
+   AFWERKING MOBIEL, MENU EN BEWEGING (nov 2026)
+   ============================================================ */
+
+/* Geen witte randen bij door-scrollen (iOS/Android rubber band):
+   achter de pagina zit dezelfde donkere kleur als hero en footer. */
+html { background-color: #2A1E2C; }
+body { background-color: var(--cream); min-height: 100vh; }
+
+:root { --ease-out: cubic-bezier(0.22, 0.7, 0.18, 1); }
+
+/* ---------- Uitklapmenu (mobiel/tablet) ---------- */
+.drawer {
+  background: #2A1E2C;
+  color: #F7EDED;
+  padding: 0;
+  transform: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.32s var(--ease-out), visibility 0s linear 0.32s;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.drawer.open {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  transition: opacity 0.32s var(--ease-out), visibility 0s;
+}
+.drawer::before {
+  /* zachte paarse gloed rechtsboven, geeft diepte */
+  content: ""; position: absolute; inset: -20% -40% auto auto; width: 90%; aspect-ratio: 1;
+  background: radial-gradient(closest-side, rgba(107, 78, 113, 0.55), transparent);
+  pointer-events: none;
+}
+.drawer-top {
+  position: relative;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 18px 24px; margin: 0;
+  padding-top: max(18px, env(safe-area-inset-top));
+}
+.drawer .logo { height: 44px; }
+.drawer .logo .logo-light { display: block; }
+.drawer .logo .logo-dark { display: none; }
+.drawer-top .menu-toggle {
+  background: rgba(255, 255, 255, 0.06); color: #F7EDED; border-color: rgba(255, 255, 255, 0.22);
+}
+.drawer-nav {
+  position: relative;
+  padding: 20px 24px 8px;
+  display: flex; flex-direction: column;
+}
+.drawer-link {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  font-family: var(--serif);
+  font-size: 26px; font-weight: 500; letter-spacing: -0.015em; line-height: 1.15;
+  padding: 13px 0;
+  border-bottom: 1px solid rgba(247, 237, 237, 0.1);
+  color: #F7EDED;
+  opacity: 0; transform: translateY(14px);
+  transition: opacity 0.4s var(--ease-out), transform 0.5s var(--ease-out), color 0.2s;
+}
+.drawer-link:first-child { border-top: 1px solid rgba(247, 237, 237, 0.1); }
+.drawer-link .arr { width: 16px; height: 12px; opacity: 0.45; transition: transform 0.25s var(--ease-out), opacity 0.2s; }
+.drawer-link:active .arr, .drawer-link:hover .arr { transform: translateX(4px); opacity: 1; }
+.drawer-link.active { color: #D9B6CF; }
+.drawer-link.active span::after {
+  content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  background: currentColor; margin-left: 10px; vertical-align: middle; transform: translateY(-2px);
+}
+.drawer.open .drawer-link,
+.drawer.open .drawer-bottom {
+  opacity: 1; transform: none;
+  transition-delay: calc(0.06s + var(--i, 0) * 0.045s);
+}
+.drawer-bottom {
+  position: relative;
+  padding: 20px 24px max(24px, env(safe-area-inset-bottom));
+  margin-top: auto;
+  opacity: 0; transform: translateY(14px);
+  transition: opacity 0.4s var(--ease-out), transform 0.5s var(--ease-out);
+}
+.drawer-cta {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
+  background: #F7EDED; color: #2A1E2C; border: 0; border-radius: 999px;
+  font-family: var(--sans); font-weight: 600; font-size: 15px;
+  padding: 16px 20px;
+  transition: transform 0.15s var(--ease-out), background 0.2s;
+}
+.drawer-cta:active { transform: scale(0.98); }
+.drawer-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.drawer-quick a {
+  display: flex; align-items: center; justify-content: center;
+  padding: 13px 10px; border-radius: 999px;
+  border: 1px solid rgba(247, 237, 237, 0.22);
+  font-size: 14px; font-weight: 500; color: #F7EDED; white-space: nowrap;
+  transition: background 0.2s, transform 0.15s var(--ease-out);
+}
+.drawer-quick a:active { transform: scale(0.98); background: rgba(255, 255, 255, 0.06); }
+.drawer-foot {
+  margin-top: 18px; text-align: center;
+  font-family: var(--sans); font-size: 12px; letter-spacing: 0.04em; text-transform: none;
+  color: rgba(247, 237, 237, 0.55);
+}
+@media (min-width: 600px) {
+  .drawer-nav, .drawer-bottom { max-width: 560px; width: 100%; margin-left: auto; margin-right: auto; }
+  .drawer-bottom { margin-top: auto; }
+  .drawer-link { font-size: 30px; }
+}
+
+/* ---------- Zwevende reserveerknop: pas na de hero ---------- */
+.fab {
+  opacity: 0; transform: translateY(16px) scale(0.96); pointer-events: none;
+  transition: opacity 0.35s var(--ease-out), transform 0.45s var(--ease-out), background 0.15s, box-shadow 0.15s;
+  bottom: max(20px, env(safe-area-inset-bottom));
+}
+.fab.fab-show { opacity: 1; transform: none; pointer-events: auto; }
+.fab.fab-show:hover { transform: translateY(-1px); }
+.fab.fab-show:active { transform: scale(0.97); }
+body.no-scroll .fab { opacity: 0; pointer-events: none; }
+
+/* ---------- Beweging ---------- */
+.page-fade { animation: zzPageIn 0.5s var(--ease-out) both; }
+@keyframes zzPageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.rv { opacity: 0; transform: translateY(22px); }
+.rv.rv-in {
+  opacity: 1; transform: none;
+  transition: opacity 0.7s var(--ease-out), transform 0.8s var(--ease-out);
+}
+.nav-cta, .read-link, .btn { -webkit-tap-highlight-color: transparent; }
+.nav-cta:active, .btn:active { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) {
+  .page-fade { animation: none; }
+  .drawer, .drawer-link, .drawer-bottom, .fab { transition: none !important; }
+}
+
+/* ---------- Minder witruimte op mobiel ---------- */
+@media (max-width: 899px) {
+  .section, .offerings, .g-reviews, .intro-section { padding-top: 48px; padding-bottom: 48px; }
+  .offer-head { margin-bottom: 32px; }
+  .offer-row { margin-bottom: 52px; }
+  .offer-row:last-child { margin-bottom: 0; }
+  .also-band { padding: 52px 0; }
+  .hours-section { padding: 56px 0; }
+  .insta { padding: 48px 0; }
+  .vacature { padding: 52px 0; }
+  .g-cards { padding-bottom: 20px; }
+  .g-more { margin-top: 28px; }
+  .g-grid { gap: 28px; }
+  .sub-hero { padding-bottom: 20px; }
+  .menu-section { padding: 44px 0; }
+  .menu-section-head { margin-bottom: 24px; }
+  .hm-section { padding-top: 40px; padding-bottom: 48px; }
+  .hm-jump { margin-bottom: 32px; }
+  .hm-row { margin-bottom: 52px; }
+  .hm-row:last-child { margin-bottom: 0; }
+  .feesten { padding: 52px 0; }
+  .diner-specials { padding-top: 40px; }
+  .diner-specials .lede { margin-bottom: 28px; }
+  .intro-grid, .vac-grid, .hours-grid, .legal-grid, .feesten-cards { gap: 32px; }
+  .hours-grid-photo { gap: 32px; }
+  .contact-grid { gap: 36px; padding-bottom: 56px; }
+  .page-hero-content { padding-bottom: 56px; }
+
+  /* Footer compacter: kolommen naast elkaar */
+  .footer { margin-top: 0; padding: 44px 0 max(28px, env(safe-area-inset-bottom)); }
+  .footer .container:not(.footer-bottom) { gap: 28px; }
+  .footer .container:not(.footer-bottom) > :last-child ul { columns: 2; column-gap: 20px; }
+  .footer .container:not(.footer-bottom) > :last-child li { break-inside: avoid; }
+  .footer-bottom { margin-top: 32px; }
+}
+
+/* ---------- Vrijdagavond / Op kantoor: drie mobiele ontwerpen ---------- */
+.also-short, .also-chevron, .also-swipe-hint { display: none; }
+@media (min-width: 900px) { .also-media { display: none; } }
+
+@media (max-width: 899px) {
+  .also-band { padding: 52px 0; }
+  .also-media { overflow: hidden; }
+  .also-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .also-band .also-kicker { font-size: 24px; margin-bottom: 4px; }
+  .also-item h2 { font-size: 28px; margin-bottom: 10px; }
+
+  /* 1. Fotokaarten onder elkaar */
+  .also-v1 .also-grid { gap: 18px; }
+  .also-v1 .also-item {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(246, 232, 239, 0.12);
+    border-radius: 18px; overflow: hidden;
+  }
+  .also-v1 .also-media { aspect-ratio: 16 / 9; }
+  .also-v1 .also-body { padding: 18px 20px 22px; }
+  .also-v1 .also-item p { margin-bottom: 18px; }
+  .also-v1 .also-actions { gap: 12px 18px; }
+
+  /* 2. Swipe-kaarten met de foto als achtergrond */
+  .also-v2 { padding: 44px 0 36px; }
+  .also-v2 .also-grid {
+    display: grid; grid-auto-flow: column; grid-auto-columns: 84%;
+    gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+    padding-bottom: 4px; scrollbar-width: none;
+    -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
+  }
+  .also-v2 .also-grid::-webkit-scrollbar { display: none; }
+  .also-v2 .also-item {
+    position: relative; scroll-snap-align: start;
+    min-height: 440px; border-radius: 20px; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    isolation: isolate;
+  }
+  .also-v2 .also-media { position: absolute; inset: 0; z-index: -1; }
+  .also-v2 .also-media::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(42, 30, 44, 0) 12%, rgba(42, 30, 44, 0.7) 44%, rgba(42, 30, 44, 0.96) 100%);
+  }
+  .also-v2 .also-body { padding: 22px 20px 22px; }
+  .also-v2 .also-text { display: none; }
+  .also-v2 .also-short { display: block; margin: 0 0 18px; color: #F1E3EA; }
+  .also-v2 .also-actions { gap: 12px 16px; }
+  .also-swipe-hint {
+    gap: 8px; align-items: center; justify-content: flex-end;
+    padding: 14px 24px 0; font-size: 13px; color: rgba(246, 232, 239, 0.6);
+  }
+  .also-v2 .also-swipe-hint { display: flex; }
+
+  /* 3. Compacte rijen: foto, titel, pijl; hele rij is aanklikbaar */
+  .also-v3 { padding: 36px 0; }
+  .also-v3 .also-grid { gap: 0; }
+  .also-v3 .also-item {
+    display: grid; grid-template-columns: 92px 1fr 20px; gap: 16px; align-items: center;
+    padding: 16px 0; cursor: pointer;
+    border-bottom: 1px solid rgba(246, 232, 239, 0.14);
+    transition: background 0.2s;
+  }
+  .also-v3 .also-item:first-child { border-top: 1px solid rgba(246, 232, 239, 0.14); }
+  .also-v3 .also-item:active { background: rgba(255, 255, 255, 0.04); }
+  .also-v3 .also-media { width: 92px; height: 92px; border-radius: 14px; }
+  .also-v3 .also-kicker { font-size: 20px; margin-bottom: 0; }
+  .also-v3 .also-item h2 { font-size: 21px; margin: 0 0 4px; }
+  .also-v3 .also-text, .also-v3 .also-actions { display: none; }
+  .also-v3 .also-short { display: block; margin: 0; font-size: 14px; line-height: 1.45; color: #E9D9E2; }
+  .also-v3 .also-chevron { display: flex; color: #F6E8EF; opacity: 0.7; }
+}

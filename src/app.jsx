@@ -67,6 +67,37 @@ function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
+  // Blokken onder de vouw schuiven zacht in beeld zodra je ernaartoe scrolt.
+  useEffectA(() => {
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || !("IntersectionObserver" in window)) return;
+    let io;
+    const t = window.setTimeout(() => {
+      const sel = [
+        "main section .container > *",
+        "main .offer-row", "main .hm-row", "main .feesten-cards > *",
+        "main .menu-acc-item", "main .special-grid > *",
+      ].join(",");
+      const els = [...document.querySelectorAll(sel)].filter((el) => {
+        if (el.closest(".rv")) return false; // ouder animeert al
+        if (el.closest(".page-hero, .sub-hero, .detail-strip")) return false;
+        const r = el.getBoundingClientRect();
+        if (r.height === 0 || r.top < window.innerHeight * 0.92) return false; // al in beeld
+        el.classList.add("rv");
+        return true;
+      });
+      io = new IntersectionObserver((entries) => {
+        entries.forEach((e) => {
+          if (!e.isIntersecting) return;
+          e.target.classList.add("rv-in");
+          io.unobserve(e.target);
+        });
+      }, { rootMargin: "0px 0px -8% 0px", threshold: 0.01 });
+      els.forEach((el) => io.observe(el));
+    }, 60);
+    return () => { window.clearTimeout(t); if (io) io.disconnect(); };
+  }, [page]);
+
   // scroll to top on page switch
   useEffectA(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -113,7 +144,7 @@ function App() {
   return (
     <React.Fragment>
       <window.Nav page={page} go={go} openReserve={() => openReserve()} />
-      {Page}
+      <div className="page-fade" key={page}>{Page}</div>
       <window.Footer go={go} openReserve={() => openReserve()} />
       <window.FloatingReserve onClick={() => openReserve()} />
       <window.ReserveModal open={reserveOpen} onClose={closeReserve} initialType={reserveInitial} />
