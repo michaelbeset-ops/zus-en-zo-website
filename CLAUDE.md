@@ -27,5 +27,5 @@ push naar `main` alsnog.
 
 De vorige WordPress-site had adressen als `/lunch/` en `/contact/`. Die mappen
 (`lunch/`, `contact/`, `bezorgen/`, `reserveren/`, `vrijdagavondproeverij/`,
-`vacatures/`, `agenda/`) sturen door naar de nieuwe pagina's; `404.html` vangt
+`vacatures/`, `agenda/`, `high-tea/`, `feesten-en-partijen/`) sturen door naar de nieuwe pagina's; `404.html` vangt
 de rest op. Niet verwijderen.

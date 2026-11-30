@@ -16,11 +16,13 @@
   var p = decodeURIComponent(path).toLowerCase();
   var rules = [
     [/reserv/, "reserveren"],
-    [/high[-_ ]?(tea|bites|cocktail|moment)|hightea|bites/, "hightea"],
+    [/high[-_ ]?bites/, "diner"],
+    [/high[-_ ]?(tea|cocktail|moment)|hightea/, "hightea"],
     [/bezorg|bestel|kantoor|vergader|catering|broodje/, "bezorging"],
-    [/vrijdag|diner|proeverij|feest|borrel|avond/, "diner"],
+    [/feest|partij|bruiloft|buffet/, "feesten"],
+    [/vrijdag|diner|proeverij|borrel|avond/, "diner"],
     [/vacature|werken|sollicit/, "vacatures"],
-    [/contact|route|openingstijd/, "contact"],
+    [/contact|route|openingstijd|agenda/, "contact"],
     [/lunch|menu|kaart/, "lunch"],
     [/privacy/, "privacybeleid"],
     [/cookie/, "cookiebeleid"],
