@@ -272,28 +272,78 @@ function MenuTeaser({ go }) {
   );
 }
 
+// Blok "Vrijdagavond / Op kantoor". Op mobiel zijn er drie ontwerpen:
+//   1 = fotokaarten onder elkaar, 2 = swipe-kaarten met foto, 3 = compacte rijen.
+// ?blok=1, 2 of 3 in de adresbalk toont een ander ontwerp, om te vergelijken.
+// Op desktop blijft het altijd het tweekoloms-blok.
+const ALSO_DESIGN = 1;
+function alsoDesign() {
+  try {
+    const q = Number(new URLSearchParams(window.location.search).get("blok"));
+    if (q >= 1 && q <= 3) return q;
+  } catch (e) { /* oude browser */ }
+  return ALSO_DESIGN;
+}
+
 function AlsoBand({ go, openReserve }) {
+  const v = alsoDesign();
+  const items = [
+    {
+      key: "diner",
+      kicker: "Vrijdagavond",
+      title: <React.Fragment>Diner bij Zus &amp; Zo.</React.Fragment>,
+      text: "Iedere vrijdagavond ben je welkom voor een gezellige avond uit. Kies voor ons 3‑gangenmenu of een hoofdgerecht van de dinerkaart.",
+      short: "Elke vrijdag vanaf 17:00. 3‑gangenmenu of à la carte.",
+      img: "assets/Gemini_Generated_Image_eij9mzeij9mzeij9.png",
+      alt: "Sfeervol dinerinterieur bij Zus & Zo",
+      primary: { label: "Reserveer vrijdag", onClick: () => openReserve("diner") },
+      link: { label: "Bekijk de dinerkaart", id: "diner" },
+    },
+    {
+      key: "kantoor",
+      kicker: "Op kantoor",
+      title: "Lunch op de werkvloer.",
+      text: "Voor bedrijven in Etten-Leur bezorgen we lunch, vergaderpakketten en hapjes. Van maandag t/m zaterdag.",
+      short: "Lunch en vergaderpakketten, bezorgd in Etten-Leur.",
+      img: "assets/Schermafbeelding 2026-05-22 162916.png",
+      alt: "Lunch van Zus & Zo",
+      link: { label: "Bekijk de bezorgkaart", id: "bezorging" },
+    },
+  ];
+  const goLink = (e, id) => { e.preventDefault(); e.stopPropagation(); go(id); };
   return (
-    <section className="also-band">
+    <section className={"also-band also-v" + v}>
       <div className="container also-grid">
-        <div className="also-item">
-          <span className="also-kicker">Vrijdagavond</span>
-          <h2>Diner bij Zus &amp; Zo.</h2>
-          <p>Iedere vrijdagavond ben je welkom voor een gezellige avond uit. Kies voor ons 3-gangenmenu of een hoofdgerecht van de dinerkaart.</p>
-          <div className="also-actions">
-            <button className="nav-cta" onClick={() => openReserve("diner")}>Reserveer vrijdag <IconArrow /></button>
-            <a className="read-link" href="#diner" onClick={(e) => { e.preventDefault(); go("diner"); }}>Bekijk de dinerkaart <IconArrow /></a>
-          </div>
-        </div>
-        <div className="also-item">
-          <span className="also-kicker">Op kantoor</span>
-          <h2>Lunch op de werkvloer.</h2>
-          <p>Voor bedrijven in Etten-Leur bezorgen we lunch, vergaderpakketten en hapjes. Van maandag t/m zaterdag.</p>
-          <div className="also-actions">
-            <a className="read-link" href="#bezorging" onClick={(e) => { e.preventDefault(); go("bezorging"); }}>Bekijk de bezorgkaart <IconArrow /></a>
-          </div>
-        </div>
+        {items.map((it) => (
+          <article
+            className="also-item"
+            key={it.key}
+            onClick={v === 3 ? () => go(it.link.id) : undefined}
+          >
+            <div className="also-media" aria-hidden="true">
+              <img src={it.img} alt="" loading="lazy" decoding="async" />
+            </div>
+            <div className="also-body">
+              <span className="also-kicker">{it.kicker}</span>
+              <h2>{it.title}</h2>
+              <p className="also-text">{it.text}</p>
+              <p className="also-short">{it.short}</p>
+              <div className="also-actions">
+                {it.primary && (
+                  <button className="nav-cta" onClick={(e) => { e.stopPropagation(); it.primary.onClick(); }}>
+                    {it.primary.label} <IconArrow />
+                  </button>
+                )}
+                <a className="read-link" href={"#" + it.link.id} onClick={(e) => goLink(e, it.link.id)}>
+                  {it.link.label} <IconArrow />
+                </a>
+              </div>
+            </div>
+            {v === 3 && <span className="also-chevron" aria-hidden="true"><IconArrow /></span>}
+          </article>
+        ))}
       </div>
+      {v === 2 && <div className="also-swipe-hint" aria-hidden="true">Swipe <IconArrow /></div>}
     </section>
   );
 }

@@ -89,6 +89,10 @@ function Nav({ page, go, openReserve }) {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     document.body.classList.toggle("no-scroll", open);
+    if (!open) return;
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [open]);
   useEffect(() => {
     const onScroll = () => {
@@ -126,34 +130,42 @@ function Nav({ page, go, openReserve }) {
         </div>
       </header>
 
-      <aside className={"drawer" + (open ? " open" : "")} aria-hidden={!open}>
+      <aside className={"drawer" + (open ? " open" : "")} aria-hidden={!open} aria-label="Menu">
         <div className="drawer-top">
           <Logo onClick={(p) => { setOpen(false); go(p); }} />
-          <button className="menu-toggle" onClick={() => setOpen(false)} aria-label="Sluit menu">
+          <button className="menu-toggle" onClick={() => setOpen(false)} aria-label="Sluit menu" tabIndex={open ? 0 : -1}>
             <IconClose />
           </button>
         </div>
-        <div>
-          {window.NAV_PAGES.map((p) => (
+        <nav className="drawer-nav" aria-label="Menu">
+          {window.NAV_PAGES.map((p, i) => (
             <a
               key={p.id}
               href={`#${p.id}`}
+              style={{ "--i": i }}
+              tabIndex={open ? 0 : -1}
+              aria-current={page === p.id ? "page" : undefined}
               className={"drawer-link" + (page === p.id ? " active" : "")}
               onClick={(e) => { e.preventDefault(); setOpen(false); go(p.id); }}
             >
-              {p.label}
+              <span>{p.label}</span>
+              <IconArrow />
             </a>
           ))}
+        </nav>
+        <div className="drawer-bottom" style={{ "--i": window.NAV_PAGES.length }}>
           <button
-            className="nav-cta"
-            style={{ marginTop: 32, width: "100%", justifyContent: "center", padding: "18px" }}
+            className="drawer-cta"
+            tabIndex={open ? 0 : -1}
             onClick={() => { setOpen(false); openReserve(); }}
           >
-            Reserveer een tafel
+            Reserveer een tafel <IconArrow />
           </button>
-        </div>
-        <div className="drawer-foot">
-          {window.BRAND.address} · {window.BRAND.phone}
+          <div className="drawer-quick">
+            <a href={window.BRAND.phoneHref} tabIndex={open ? 0 : -1}>Bel {window.BRAND.phone}</a>
+            <a href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Lunchcafé Zus & Zo, " + window.BRAND.address + ", " + window.BRAND.postcode)} target="_blank" rel="noopener" tabIndex={open ? 0 : -1}>Route</a>
+          </div>
+          <div className="drawer-foot">{window.BRAND.address} · {window.BRAND.postcode}</div>
         </div>
       </aside>
     </React.Fragment>
@@ -230,9 +242,18 @@ function Footer({ go, openReserve }) {
   );
 }
 
+// Verschijnt pas als de bezoeker voorbij de hero is gescrold, zodat hij de
+// knoppen in de hero niet bedekt.
 function FloatingReserve({ onClick }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setShow(window.scrollY > window.innerHeight * 0.6);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   return (
-    <button className="fab" onClick={onClick} aria-label="Reserveer hier">
+    <button className={"fab" + (show ? " fab-show" : "")} onClick={onClick} aria-label="Reserveer hier" tabIndex={show ? 0 : -1}>
       Reserveer hier
     </button>
   );

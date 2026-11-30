@@ -1,0 +1,47 @@
+# Bouwt js/site.js en de .webp-foto's opnieuw zodra er iets aan de site
+# verandert op main, en zet het resultaat terug in de repository.
+# Zo blijft de live site snel, ook als iemand vergeet "npm run build" te doen.
+name: Site bouwen
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "styles.css"
+      - "index.html"
+      - "assets/**"
+      - "tools/**"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Gebouwde bestanden terugzetten
+        run: |
+          git add -A js/site.js index.html assets
+          if git diff --cached --quiet; then
+            echo "Niets veranderd."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Site opnieuw gebouwd"
+            git push
+          fi
