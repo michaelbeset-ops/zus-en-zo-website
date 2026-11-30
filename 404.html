@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lunchcafé Zus &amp; Zo · Etten-Leur</title>
+<meta name="robots" content="noindex">
+<script>
+// Vangnet voor oude adressen van de vorige (WordPress-)website en andere
+// onbekende links: stuur door naar de best passende pagina van de nieuwe site.
+(function () {
+  var path = location.pathname;
+  var base = "/";
+  var m = path.match(/^\/zus-en-zo-website(\/|$)/);  // github.io-adres
+  if (m) { base = "/zus-en-zo-website/"; path = path.slice(base.length - 1); }
+  var p = decodeURIComponent(path).toLowerCase();
+  var rules = [
+    [/reserv/, "reserveren"],
+    [/high[-_ ]?(tea|bites|cocktail|moment)|hightea|bites/, "hightea"],
+    [/bezorg|bestel|kantoor|vergader|catering|broodje/, "bezorging"],
+    [/vrijdag|diner|proeverij|feest|borrel|avond/, "diner"],
+    [/vacature|werken|sollicit/, "vacatures"],
+    [/contact|route|openingstijd/, "contact"],
+    [/lunch|menu|kaart/, "lunch"],
+    [/privacy/, "privacybeleid"],
+    [/cookie/, "cookiebeleid"],
+    [/annuleer|annuleren/, "annuleren"]
+  ];
+  var hash = "";
+  for (var i = 0; i < rules.length; i++) {
+    if (rules[i][0].test(p)) { hash = "#" + rules[i][1]; break; }
+  }
+  location.replace(base + hash);
+})();
+</script>
+</head>
+<body style="font-family:sans-serif;padding:24px">
+<p>Deze pagina bestaat niet (meer). <a href="/">Naar de homepage van Lunchcafé Zus &amp; Zo</a>.</p>
+</body>
+</html>
