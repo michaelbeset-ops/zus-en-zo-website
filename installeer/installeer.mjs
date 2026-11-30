@@ -38,7 +38,7 @@ const RESEND = (process.env.ZZ_RESEND_API || 'https://api.resend.com').replace(/
 const BREVO = (process.env.ZZ_BREVO_API || 'https://api.brevo.com').replace(/\/+$/, '')
 const DOMAIN = 'lunchcafezusenzo.nl'
 const DEFAULTS = {
-  site: 'https://michaelbeset-ops.github.io/zus-en-zo-website',
+  site: 'https://www.lunchcafezusenzo.nl',
   cafeEmail: 'info@lunchcafezusenzo.nl',
   fromEmail: `reserveren@${DOMAIN}`,
   region: 'eu-central-1',
