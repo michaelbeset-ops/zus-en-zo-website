@@ -2461,8 +2461,13 @@ body { background: var(--cream); }
 
 /* Geen witte randen bij door-scrollen (iOS/Android rubber band):
    achter de pagina zit dezelfde donkere kleur als hero en footer. */
+/* Safari (iOS) gebruikt de kleur van <body> voor het gebied boven en onder de
+   pagina; daarom is body zelf donker en krijgt alleen de inhoud (#root) de
+   lichte achtergrond. */
 html { background-color: #2A1E2C; }
-body { background-color: var(--cream); min-height: 100vh; }
+body:not(.beheer) { background-color: #2A1E2C; }
+body:not(.beheer) > #root { background-color: var(--cream); min-height: 100vh; min-height: 100svh; }
+body.beheer { background-color: var(--cream); min-height: 100vh; }
 
 :root { --ease-out: cubic-bezier(0.22, 0.7, 0.18, 1); }
 
