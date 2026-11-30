@@ -119,18 +119,20 @@ const cancelUrl = (id: string) => `${SITE_URL}/#annuleren?id=${encodeURIComponen
 const unsubscribeUrl = (token: string) => `${SITE_URL}/#afmelden?token=${encodeURIComponent(token)}`
 const beheerUrl = () => `${SITE_URL}/beheer.html`
 
-// Kleuren uit styles.css: aubergine, zand, warm bruin.
+// Kleuren en lettertypes van de website (styles.css): roze-crème, aubergine, warm donker.
 const C = {
-  bg: '#F7F3F8',
-  card: '#FFFFFF',
-  ink: '#241A27',
-  text: '#4E4551',
-  muted: '#776D7A',
-  line: '#E9E4EB',
-  accent: '#6B4E71',
-  wash: '#F7F3F8',
+  bg: '#F7EDED',     // --cream, achtergrond van de site
+  card: '#FDF8F7',   // --paper
+  wash: '#F7EDED',   // vlak met de reserveringsgegevens
+  ink: '#2B1D29',    // --ink
+  text: '#574752',   // --ink-soft
+  muted: '#85717E',  // --ink-mute
+  line: '#DBC6CF',   // --line
+  accent: '#6B4E71', // --aubergine
 }
-const SANS = "'Helvetica Neue', Helvetica, Arial, sans-serif"
+const SANS = "'Hanken Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif"
+const DISPLAY = "'Bricolage Grotesque', 'Hanken Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif"
+const LOGO_URL = `${SITE_URL}/assets/logo-mail.png`
 
 // ─── Bouwstenen ───────────────────────────────────────────────────────────────
 
@@ -140,28 +142,31 @@ const wrapper = (ctx: MailContext, preheader: string, content: string, footerNot
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
 <title>${escape(CAFE.name)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Hanken+Grotesk:wght@400;600&display=swap" rel="stylesheet">
 </head>
 <body style="margin:0;padding:0;background-color:${C.bg};">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px;">${escape(preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:${C.bg};padding:32px 12px;">
-    <tr><td align="center">
-      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:${C.card};border-radius:4px;overflow:hidden;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:${C.bg};">
+    <tr><td align="center" style="padding:36px 14px 40px 14px;">
+      <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;">
         <tr>
-          <td style="background-color:${C.accent};padding:28px 40px;">
-            <p style="margin:0 0 4px 0;font-family:${SANS};font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#E6D6E0;">Lunchcafé &middot; Etten-Leur</p>
-            <p style="margin:0;font-family:${SANS};font-size:28px;font-weight:700;color:#FFFFFF;letter-spacing:-0.5px;">Zus <span style="font-style:italic;font-weight:400;color:#C9A875;">&amp;</span> Zo</p>
+          <td align="center" style="padding:0 0 26px 0;">
+            <a href="${SITE_URL}/" style="text-decoration:none;"><img src="${LOGO_URL}" width="190" alt="Lunchcafé Zus &amp; Zo" style="display:block;width:190px;max-width:60%;height:auto;border:0;"></a>
           </td>
         </tr>
-        <tr><td style="padding:36px 40px 8px 40px;">${content}</td></tr>
         <tr>
-          <td style="padding:22px 40px 30px 40px;border-top:1px solid ${C.line};font-family:${SANS};font-size:13px;color:${C.muted};line-height:1.8;">
-            <p style="margin:0 0 14px 0;font-size:12px;">${footerNote}</p>
-            <strong style="color:${C.ink};">${escape(CAFE.name)}</strong><br>
-            <a href="${CAFE.mapsUrl}" style="color:${C.muted};text-decoration:none;">${escape(CAFE.street)}, ${escape(CAFE.city)}</a><br>
-            <a href="${CAFE.phoneHref}" style="color:${C.accent};text-decoration:none;">${escape(CAFE.phone)}</a> &middot;
-            <a href="mailto:${escape(CAFE.email)}" style="color:${C.accent};text-decoration:none;">${escape(CAFE.email)}</a>
-            ${ctx.hours ? `<br><span>${escape(ctx.hours)}</span>` : ''}
+          <td style="background-color:${C.card};border-radius:22px;padding:38px 36px 14px 36px;">${content}</td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:26px 24px 0 24px;font-family:${SANS};font-size:13px;color:${C.muted};line-height:1.7;">
+            <a href="${CAFE.mapsUrl}" style="color:${C.text};text-decoration:none;">${escape(CAFE.street)}, ${escape(CAFE.city)}</a><br>
+            <a href="${CAFE.phoneHref}" style="color:${C.text};text-decoration:none;">${escape(CAFE.phone)}</a>
+            &nbsp;&middot;&nbsp;
+            <a href="mailto:${escape(CAFE.email)}" style="color:${C.text};text-decoration:none;">${escape(CAFE.email)}</a>
+            ${ctx.hours ? `<br>${escape(ctx.hours)}` : ''}
+            <p style="margin:16px 0 0 0;font-size:12px;color:${C.muted};">${footerNote}</p>
           </td>
         </tr>
       </table>
@@ -170,32 +175,37 @@ const wrapper = (ctx: MailContext, preheader: string, content: string, footerNot
 </body>
 </html>`
 
+// Eén regel in het gegevensvlak: label links, waarde rechts (zoals de samenvatting op de site).
 const row = (label: string, value: string, last = false) => `
       <tr>
-        <td style="padding:12px 20px;${last ? '' : `border-bottom:1px solid ${C.line};`}">
-          <span style="font-family:${SANS};font-size:10px;letter-spacing:2px;text-transform:uppercase;color:${C.muted};">${label}</span><br>
-          <span style="font-family:${SANS};font-size:16px;color:${C.ink};display:block;margin-top:2px;line-height:1.4;">${value}</span>
-        </td>
+        <td valign="top" style="padding:11px 0;${last ? '' : `border-bottom:1px solid ${C.line};`}font-family:${SANS};font-size:14px;color:${C.muted};width:40%;">${label}</td>
+        <td valign="top" style="padding:11px 0;${last ? '' : `border-bottom:1px solid ${C.line};`}font-family:${SANS};font-size:15px;font-weight:600;color:${C.ink};line-height:1.45;">${value}</td>
       </tr>`
 
 const table = (rows: string) => `
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.wash};border-left:3px solid ${C.accent};margin:0 0 24px 0;">
-      ${rows}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.wash};border-radius:16px;margin:0 0 26px 0;">
+      <tr><td style="padding:8px 22px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>
+      </td></tr>
     </table>`
 
 const heading = (title: string, intro: string) => `
-    <h1 style="margin:0 0 10px 0;font-family:${SANS};font-size:26px;font-weight:700;color:${C.ink};line-height:1.25;letter-spacing:-0.5px;">${title}</h1>
-    <p style="margin:0 0 24px 0;font-family:${SANS};font-size:15px;color:${C.text};line-height:1.7;">${intro}</p>`
+    <h1 style="margin:0 0 12px 0;font-family:${DISPLAY};font-size:28px;font-weight:700;color:${C.ink};line-height:1.15;letter-spacing:-0.6px;">${title}</h1>
+    <p style="margin:0 0 26px 0;font-family:${SANS};font-size:16px;color:${C.text};line-height:1.65;">${intro}</p>`
 
 const para = (html: string) =>
-  `<p style="margin:0 0 20px 0;font-family:${SANS};font-size:14px;color:${C.text};line-height:1.8;">${html}</p>`
+  `<p style="margin:0 0 18px 0;font-family:${SANS};font-size:15px;color:${C.text};line-height:1.7;">${html}</p>`
 
 const button = (href: string, label: string) => `
-    <div style="margin:0 0 26px 0;">
-      <a href="${href}" style="display:inline-block;background:${C.accent};color:#FFFFFF;font-family:${SANS};font-size:14px;font-weight:600;text-decoration:none;padding:13px 24px;border-radius:2px;">${label}</a>
-    </div>`
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 26px 0;">
+      <tr><td style="background:${C.accent};border-radius:999px;">
+        <a href="${href}" style="display:inline-block;padding:13px 26px;font-family:${SANS};font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:999px;">${label}</a>
+      </td></tr>
+    </table>`
 
-const signOff = () => para(`Tot zo,<br><strong style="color:${C.ink};">${escape(CAFE.name)}</strong>`)
+const signOff = () => `
+    <p style="margin:8px 0 24px 0;font-family:${SANS};font-size:15px;color:${C.text};line-height:1.6;">Tot zo!<br>
+      <span style="font-family:${DISPLAY};font-size:18px;font-weight:600;color:${C.accent};">Liefs, Zus &amp; Zo</span></p>`
 
 const link = (href: string, label: string) => `<a href="${href}" style="color:${C.accent};">${label}</a>`
 
@@ -222,7 +232,7 @@ const detailRows = (ctx: MailContext, r: Res, withMessage = true) => [
   row('Reservering', escape(typeName(ctx, r))),
   row('Datum', escape(formatDutchDate(r.date))),
   row('Tijd', `${escape(r.time)} uur`),
-  row('Aantal personen', escape(guestsLabel(r.guests)), !(withMessage && r.message)),
+  row('Personen', escape(guestsLabel(r.guests)), !(withMessage && r.message)),
   withMessage && r.message ? row('Opmerking', nl2br(r.message), true) : '',
 ].join('')
 
@@ -249,8 +259,7 @@ function mailReceived(ctx: MailContext, r: Res & { id: string }, token?: string 
       `
       ${heading('We hebben je aanvraag', `Hoi ${escape(r.name)}, dank je wel! Hieronder staat wat je hebt aangevraagd.`)}
       ${table(detailRows(ctx, r))}
-      ${para(`<strong style="color:${C.ink};">Wat gebeurt er nu?</strong><br>
-        We kijken je aanvraag na en sturen je zo snel mogelijk een bevestiging. Hoor je binnen een dag niets,
+      ${para(`We kijken even of het past en sturen je zo snel mogelijk een bevestiging. Hoor je binnen een dag niks,
         bel ons dan even op ${link(CAFE.phoneHref, escape(CAFE.phone))}.`)}
       ${para(`Kun je toch niet? ${link(cancelUrl(r.id), 'Annuleer je aanvraag online')}.`)}
       ${marketingNote(token)}
@@ -282,7 +291,7 @@ function mailConfirmed(ctx: MailContext, r: Res & { id: string }, token?: string
     html: wrapper(ctx,
       `Je reservering op ${d.toLowerCase()} om ${r.time} staat vast.`,
       `
-      ${heading('Je reservering staat vast', `Hoi ${escape(r.name)}, leuk dat je komt! We houden een tafel voor je vrij.`)}
+      ${heading('Je reservering staat vast', `Hoi ${escape(r.name)}, leuk dat je komt! Je tafel staat voor je klaar.`)}
       ${table(detailRows(ctx, r))}
       ${para(`We zitten aan het ${link(CAFE.mapsUrl, `${escape(CAFE.street)} in Etten-Leur`)}.
         Iets wijzigen? Bel ${link(CAFE.phoneHref, escape(CAFE.phone))} of antwoord op deze mail.`)}
