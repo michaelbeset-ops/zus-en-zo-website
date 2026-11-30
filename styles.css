@@ -2713,3 +2713,9 @@ body { position: relative; width: 100%; max-width: 100%; }
 .drawer::before { inset: -30% 0 auto auto; width: 100%; }
 /* Swipe-blokken: zijwaarts vegen blijft binnen het blok, de pagina beweegt niet mee. */
 .also-v2 .also-grid, .g-cards, .insta-track, .insta-grid { overscroll-behavior-x: contain; }
+
+/* Vermelding webbouwer onderin de footer */
+.footer-credit { color: #E6DCCC; text-decoration: underline; text-decoration-color: rgba(230, 220, 204, 0.35); text-underline-offset: 3px; transition: color 0.2s, text-decoration-color 0.2s; }
+.footer-credit:hover { color: var(--gold-soft); text-decoration-color: currentColor; }
+.footer .container.footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; }
+@media (max-width: 899px) { .footer .container.footer-bottom { flex-direction: column; gap: 6px; } }
