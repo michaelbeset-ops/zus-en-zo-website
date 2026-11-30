@@ -276,7 +276,7 @@ function MenuTeaser({ go }) {
 //   1 = fotokaarten onder elkaar, 2 = swipe-kaarten met foto, 3 = compacte rijen.
 // ?blok=1, 2 of 3 in de adresbalk toont een ander ontwerp, om te vergelijken.
 // Op desktop blijft het altijd het tweekoloms-blok.
-const ALSO_DESIGN = 1;
+const ALSO_DESIGN = 2;
 function alsoDesign() {
   try {
     const q = Number(new URLSearchParams(window.location.search).get("blok"));
