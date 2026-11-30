@@ -37,7 +37,7 @@ const CORS_HEADERS = {
 
 const env = (k: string, fallback = '') => Deno.env.get(k) || fallback
 
-const SITE_URL = env('SITE_URL', 'https://michaelbeset-ops.github.io/zus-en-zo-website').replace(/\/+$/, '')
+const SITE_URL = env('SITE_URL', 'https://www.lunchcafezusenzo.nl').replace(/\/+$/, '')
 
 const CAFE = {
   name: 'Lunchcafé Zus & Zo',
