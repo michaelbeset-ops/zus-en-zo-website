@@ -1,0 +1,17 @@
+{
+  "name": "zus-en-zo-website",
+  "private": true,
+  "description": "Bouwt js/site.js en de geoptimaliseerde foto's. Zie tools/build.js.",
+  "scripts": {
+    "build": "node tools/build.js"
+  },
+  "devDependencies": {
+    "@babel/core": "7.26.0",
+    "@babel/plugin-transform-block-scoping": "7.25.9",
+    "@babel/preset-react": "7.26.3",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "sharp": "0.33.5",
+    "terser": "5.36.0"
+  }
+}
