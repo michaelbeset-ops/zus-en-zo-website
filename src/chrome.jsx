@@ -237,7 +237,7 @@ function Footer({ go, openReserve }) {
       <div className="container footer-bottom">
         <span>© {new Date().getFullYear()} · Lunchcafé Zus &amp; Zo</span>
         <span>Gemaakt met liefde in Etten-Leur</span>
-        <span>Website door <a className="footer-credit" href="https://www.sitefront.nl" target="_blank" rel="noopener">Sitefront</a></span>
+        <span>Website door <a className="footer-credit" href="https://www.sitefront.nl" target="_blank" rel="noopener">Sitefront</a> x <a className="footer-credit" href="https://nextupsolutions.nl/" target="_blank" rel="noopener">NextUp</a></span>
       </div>
     </footer>
   );
