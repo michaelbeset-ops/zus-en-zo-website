@@ -332,11 +332,18 @@ as $$
                'interval_min', interval_min, 'options', options,
                'day_first_slot', day_first_slot) order by sort_order, name)
         from public.reservation_types where active), '[]'::json),
-    -- Datums die de hele dag dicht zijn (zonder reden), voor de kalender.
+    -- Datums die dicht zijn (zonder reden), voor de kalender: een sluiting
+    -- voor de hele dag, of sluitingen die samen elke tijd van die dag dekken.
     'closed_days', coalesce((
-      select json_agg(distinct date order by date)
-        from public.blocked_slots
-       where time_from is null and date >= (public.nl_now())::date), '[]'::json),
+      select json_agg(d.date order by d.date)
+        from (select distinct b.date from public.blocked_slots b
+               where b.date >= (public.nl_now())::date) d
+       where exists (select 1 from public.blocked_slots b where b.date = d.date and b.time_from is null)
+          or not exists (
+               select 1
+                 from public.reservation_types t
+                 cross join lateral unnest(public.slots_for(t.id, d.date)) as s(slot)
+                where t.active and not public.slot_blocked(d.date, s.slot))), '[]'::json),
     'extra_days', coalesce((
       select json_agg(json_build_object('date', date, 'types', types) order by date)
         from public.extra_open_days
