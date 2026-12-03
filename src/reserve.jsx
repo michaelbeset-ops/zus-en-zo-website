@@ -122,7 +122,7 @@ function ReserveModal({ open, onClose, initialType }) {
     setSlotsError("");
     if (!window.ReserveApi.configured) {
       // Nog niet gekoppeld: toon de vaste tijden; bij versturen volgt de melding.
-      setSlots(window.ReserveApi.slotsFor(type).map((s) => ({ slot: s, available: true })));
+      setSlots(window.ReserveApi.slotsFor(type, date).map((s) => ({ slot: s, available: true })));
       return;
     }
     window.ReserveApi.availability(date, type.id, party).then((r) => {
@@ -307,32 +307,81 @@ function StepParty({ party, setParty, tooBig, max }) {
   );
 }
 
+const MONTHS = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
+const WEEKDAYS = ["ma", "di", "wo", "do", "vr", "za", "zo"];
+
+// Maandkalender. Dagen waarop online niets kan (gesloten, of geen soort op
+// die dag) zijn doorgestreept en niet aan te klikken.
+function DateCalendar({ value, onChange, min, max, isOpen }) {
+  const api = window.ReserveApi;
+  const startOf = (s) => { const d = new Date(s + "T12:00:00"); return { y: d.getFullYear(), m: d.getMonth() }; };
+  const [view, setView] = useStateR(startOf(value || min));
+  const first = new Date(view.y, view.m, 1, 12);
+  const lead = (first.getDay() + 6) % 7;               // maandag eerst
+  const daysInMonth = new Date(view.y, view.m + 1, 0).getDate();
+  const minV = startOf(min), maxV = startOf(max);
+  const canPrev = view.y > minV.y || (view.y === minV.y && view.m > minV.m);
+  const canNext = view.y < maxV.y || (view.y === maxV.y && view.m < maxV.m);
+  const shift = (n) => { const d = new Date(view.y, view.m + n, 1, 12); setView({ y: d.getFullYear(), m: d.getMonth() }); };
+
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push(<span key={"e" + i} className="cal-day cal-empty" aria-hidden="true" />);
+  for (let d = 1; d <= daysInMonth; d++) {
+    const ds = api.localDate(new Date(view.y, view.m, d, 12));
+    const inRange = ds >= min && ds <= max;
+    const open = inRange && isOpen(ds);
+    const label = fmtDate(ds) + (open ? "" : inRange ? ", gesloten of niet online te reserveren" : ", niet te kiezen");
+    cells.push(
+      <button
+        key={ds}
+        type="button"
+        className={"cal-day" + (open ? "" : inRange ? " cal-closed" : " cal-out") + (ds === value ? " selected" : "") + (ds === min ? " cal-today" : "")}
+        disabled={!open}
+        aria-pressed={ds === value}
+        aria-label={label}
+        onClick={() => onChange(ds)}
+      >
+        {d}
+      </button>
+    );
+  }
+
+  return (
+    <div className="cal">
+      <div className="cal-head">
+        <button type="button" className="cal-nav" onClick={() => shift(-1)} disabled={!canPrev} aria-label="Vorige maand">‹</button>
+        <span className="cal-month" aria-live="polite">{MONTHS[view.m]} {view.y}</span>
+        <button type="button" className="cal-nav" onClick={() => shift(1)} disabled={!canNext} aria-label="Volgende maand">›</button>
+      </div>
+      <div className="cal-grid">
+        {WEEKDAYS.map((w) => <span key={w} className="cal-wd" aria-hidden="true">{w}</span>)}
+        {cells}
+      </div>
+      <p className="cal-legend"><span className="cal-legend-x">12</span> Doorgestreept: gesloten of niet online te reserveren.</p>
+    </div>
+  );
+}
+
 function StepDate({ types, date, setDate, today, maxDate, typesOnDate }) {
   const api = window.ReserveApi;
   const when = types
     .map((t) => ({ name: t.name, days: api.daysText(api.bookableDays(t)) }))
     .filter((t) => t.days);
+  const isOpen = (ds) => types.some((t) => api.dayAllowed(t, ds));
   return (
     <React.Fragment>
       <h3>Wanneer komen jullie?</h3>
       <p className="sub">
         {when.length ? when.map((t) => `${t.name} kan op ${t.days}`).join(". ") + "." : "Kies een datum."}
+        {(window.ReserveApi.getConfig().extra_days || []).length > 0 && " Op sommige extra dagen, zoals koopzondagen, kan het ook."}
       </p>
       <div className="field">
-        <label className="field-label" htmlFor="r-date">Datum</label>
-        <input
-          id="r-date"
-          type="date"
-          min={today}
-          max={maxDate}
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          className="date-input"
-        />
+        <span className="field-label" id="r-date-label">Datum</span>
+        <DateCalendar value={date} onChange={setDate} min={today} max={maxDate} isOpen={isOpen} />
         {date && <p className="sub" style={{ margin: "8px 0 0" }}>{fmtDate(date)}</p>}
         {date && typesOnDate.length === 0 && (
           <div className="callout" style={{ marginTop: 12 }}>
-            Op {api.DAY_NAMES[api.isoDow(date)]} kun je online niet reserveren. Kies een andere dag, of bel ons op{" "}
+            Op {fmtDate(date).charAt(0).toLowerCase() + fmtDate(date).slice(1)} kun je online niet reserveren. Kies een andere dag, of bel ons op{" "}
             <a href={window.BRAND.phoneHref}>{window.BRAND.phone}</a>.
           </div>
         )}

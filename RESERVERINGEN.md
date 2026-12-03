@@ -56,8 +56,8 @@ reserveringen, instellingen en wachtwoorden blijven staan.
 | **Reserveringen** | Wijzigen, annuleren. Telefonische reserveringen zelf invoeren (ook zonder e-mail, buiten de vaste tijden of boven de capaciteit). Werkt live bij. Weergaven *Per dag*, *Tafelplan* (tijdlijn per tafel, dubbele boekingen rood) en *Komend*. Tafels koppelen (met voorstel voor een vrije tafel en waarschuwing bij te weinig plaatsen of dubbel boeken) en een interne notitie voor personeel. |
 | **Tafels** | Eigen tafels aanmaken (ook in één keer, bijvoorbeeld 8 tafels van 4), plaatsen, ruimte (Binnen, Terras, ...), volgorde, aan of uit. |
 | **Openingstijden** | Per dag open/dicht, tijden en een notitie. Staat meteen op de website en onder elke mail. Op een dichte dag kan niemand online reserveren. |
-| **Soorten en tijden** | Lunch, High Moments, diner en eventueel nieuwe soorten: naam, omschrijving, keuzes voor de gast (zoals high tea, high bites, high cocktail), dagen, eerste en laatste tijd, elk kwartier/half uur/uur, aan of uit. |
-| **Sluitingen** | Een hele dag of een deel ervan dicht (vakantie, besloten feest). |
+| **Soorten en tijden** | Lunch, High Moments, diner en eventueel nieuwe soorten: naam, omschrijving, keuzes voor de gast (zoals high tea, high bites, high cocktail), dagen, eerste en laatste tijd (en desgewenst een andere eerste tijd per dag), elk kwartier/half uur/uur, aan of uit. |
+| **Sluitingen en extra dagen** | Een hele dag of een deel ervan dicht (vakantie, besloten feest); een hele dag dicht staat doorgestreept in de kalender op de site. Extra open dagen: online reserveren op een dag die normaal niet kan, zoals zondagen in december, met een knop voor alle koopzondagen (laatste zondag van de maand). |
 | **Mailinglijst** | Gasten die zelf toestemming gaven. Zoeken, exporteren (CSV voor bijvoorbeeld MailChimp of Brevo), verwijderen. |
 | **Instellingen** | Capaciteit (gasten tegelijk, hoe lang een tafel bezet is), maximaal per online reservering, termijnen, adres voor meldingen, nieuwsbriefvraag aan/uit en de tekst ervan, en **collega's toegang geven of intrekken**. |
 

@@ -11,6 +11,7 @@
 --   reservation_types  lunch, high tea, diner, ...: dagen en tijden (beheer)
 --   opening_hours      openingstijden per weekdag (beheer, ook op de site)
 --   blocked_slots      sluitingen: hele dag of een reeks tijden (beheer)
+--   extra_open_days    extra open dagen, zoals zondagen in december (beheer)
 --   settings           capaciteit, termijnen, meldingen (beheer)
 --   subscribers        mailinglijst, alleen met toestemming
 --   staff              wie in het beheer mag
@@ -58,6 +59,22 @@ begin
     alter table public.reservation_types add column options text[] not null default '{}'
       check (cardinality(options) <= 8);
     update public.reservation_types set options = '{"High tea","High bites","High cocktail"}' where id = 'hightea';
+  end if;
+end $$;
+
+-- Afwijkende eerste tijd per weekdag, bijvoorbeeld {"5":"14:30","6":"14:30"}:
+-- op vrijdag en zaterdag pas vanaf 14:30. Sleutel = ISO-weekdag, leeg = first_slot.
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'reservation_types' and column_name = 'day_first_slot') then
+    alter table public.reservation_types add column day_first_slot jsonb not null default '{}'::jsonb
+      check (jsonb_typeof(day_first_slot) = 'object');
+    -- Verzoek van het café (dec. 2026): high tea doordeweeks vanaf 14:00,
+    -- vrijdag t/m zondag vanaf 14:30.
+    update public.reservation_types
+       set first_slot = '14:00', day_first_slot = '{"5":"14:30","6":"14:30","7":"14:30"}'::jsonb
+     where id = 'hightea' and last_slot >= '14:30';
   end if;
 end $$;
 
@@ -112,6 +129,30 @@ create table if not exists public.blocked_slots (
 );
 
 create index if not exists blocked_slots_date_idx on public.blocked_slots (date);
+
+-- Extra open dagen: op deze datum kunnen de genoemde soorten online, ook als
+-- die weekdag normaal niet kan (zondagen in december, koopzondagen).
+create table if not exists public.extra_open_days (
+  date       date primary key,
+  created_at timestamptz not null default now(),
+  types      text[] not null default '{}' check (cardinality(types) between 1 and 20),
+  note       text check (note is null or char_length(note) <= 200)
+);
+
+-- Eenmalig: de zondagen van december 2026 (verzoek van het café).
+do $$
+begin
+  if not exists (select 1 from public.extra_open_days) then
+    insert into public.extra_open_days (date, types, note)
+    select d::date,
+           array(select id from public.reservation_types where id in ('lunch', 'hightea') and active),
+           'Zondag in december'
+      from generate_series(date '2026-12-06', date '2026-12-27', interval '7 days') as d
+     where d::date >= current_date
+       and exists (select 1 from public.reservation_types where id in ('lunch', 'hightea') and active)
+    on conflict (date) do nothing;
+  end if;
+end $$;
 
 -- Een rij, id = 1.
 create table if not exists public.settings (
@@ -206,8 +247,10 @@ language sql
 immutable
 as $$ select split_part(p_time, ':', 1)::int * 60 + split_part(p_time, ':', 2)::int; $$;
 
--- Tijdsloten voor een soort op een datum, volgens reservation_types en
--- opening_hours (een dag die dicht staat heeft geen sloten).
+-- Tijdsloten voor een soort op een datum, volgens reservation_types,
+-- opening_hours (een dag die dicht staat heeft geen sloten) en
+-- extra_open_days (die gaan voor). day_first_slot kan per weekdag een latere
+-- of vroegere eerste tijd geven.
 create or replace function public.slots_for(p_type text, p_date date)
 returns text[]
 language sql
@@ -218,11 +261,14 @@ as $$
   select coalesce(array_agg(to_char(make_time(m / 60, m % 60, 0), 'HH24:MI') order by m), array[]::text[])
     from public.reservation_types t
     join public.opening_hours h on h.isodow = extract(isodow from p_date)
-    cross join lateral generate_series(public.to_min(t.first_slot), public.to_min(t.last_slot), t.interval_min) as m
+    left join public.extra_open_days x on x.date = p_date and t.id = any (x.types)
+    cross join lateral generate_series(
+      public.to_min(coalesce(nullif(t.day_first_slot ->> extract(isodow from p_date)::int::text, ''), t.first_slot)),
+      public.to_min(t.last_slot), t.interval_min) as m
    where t.id = p_type
      and t.active
-     and not h.closed
-     and extract(isodow from p_date)::smallint = any (t.days);
+     and (x.date is not null
+          or (not h.closed and extract(isodow from p_date)::smallint = any (t.days)));
 $$;
 
 create or replace function public.slot_blocked(p_date date, p_time text)
@@ -283,8 +329,18 @@ as $$
       select json_agg(json_build_object(
                'id', id, 'name', name, 'description', description, 'tag', tag,
                'days', days, 'first_slot', first_slot, 'last_slot', last_slot,
-               'interval_min', interval_min, 'options', options) order by sort_order, name)
+               'interval_min', interval_min, 'options', options,
+               'day_first_slot', day_first_slot) order by sort_order, name)
         from public.reservation_types where active), '[]'::json),
+    -- Datums die de hele dag dicht zijn (zonder reden), voor de kalender.
+    'closed_days', coalesce((
+      select json_agg(distinct date order by date)
+        from public.blocked_slots
+       where time_from is null and date >= (public.nl_now())::date), '[]'::json),
+    'extra_days', coalesce((
+      select json_agg(json_build_object('date', date, 'types', types) order by date)
+        from public.extra_open_days
+       where date >= (public.nl_now())::date), '[]'::json),
     'hours', (
       select json_agg(json_build_object(
                'isodow', isodow, 'closed', closed, 'open_time', open_time,
@@ -692,6 +748,8 @@ as $$
     delete from public.reservations where date < current_date - interval '6 months' returning 1
   ), b as (
     delete from public.blocked_slots where date < current_date - interval '1 month' returning 1
+  ), x as (
+    delete from public.extra_open_days where date < current_date - interval '1 month' returning 1
   )
   select (select count(*) from d)::integer;
 $$;
@@ -702,6 +760,7 @@ alter table public.reservations      enable row level security;
 alter table public.reservation_types enable row level security;
 alter table public.opening_hours     enable row level security;
 alter table public.blocked_slots     enable row level security;
+alter table public.extra_open_days   enable row level security;
 alter table public.settings          enable row level security;
 alter table public.subscribers       enable row level security;
 alter table public.staff             enable row level security;
@@ -714,7 +773,7 @@ alter table public.google_reviews    enable row level security;
 do $$
 declare t text;
 begin
-  foreach t in array array['reservation_types', 'opening_hours', 'blocked_slots', 'settings', 'subscribers', 'dining_tables', 'reservation_tables'] loop
+  foreach t in array array['reservation_types', 'opening_hours', 'blocked_slots', 'extra_open_days', 'settings', 'subscribers', 'dining_tables', 'reservation_tables'] loop
     execute format('drop policy if exists staff_all on public.%I', t);
     execute format('create policy staff_all on public.%I for all to authenticated using (public.is_staff()) with check (public.is_staff())', t);
   end loop;
@@ -737,16 +796,16 @@ create policy staff_read on public.staff
 -- Supabase geeft anon en authenticated standaard alle rechten op nieuwe
 -- tabellen. Eerst alles intrekken, dan alleen teruggeven wat nodig is.
 revoke all on public.reservations, public.reservation_types, public.opening_hours, public.blocked_slots,
-              public.settings, public.subscribers, public.staff, public.dining_tables, public.reservation_tables,
+              public.extra_open_days, public.settings, public.subscribers, public.staff, public.dining_tables, public.reservation_tables,
               public.google_reviews
   from anon, authenticated;
 grant all on public.reservations, public.reservation_types, public.opening_hours, public.blocked_slots,
-             public.settings, public.subscribers, public.staff, public.dining_tables, public.reservation_tables,
+             public.extra_open_days, public.settings, public.subscribers, public.staff, public.dining_tables, public.reservation_tables,
              public.google_reviews
   to service_role;
 grant select, insert, update, delete on public.dining_tables, public.reservation_tables to authenticated;
 grant select, update on public.reservations to authenticated;
-grant select, insert, update, delete on public.reservation_types, public.blocked_slots, public.subscribers to authenticated;
+grant select, insert, update, delete on public.reservation_types, public.blocked_slots, public.extra_open_days, public.subscribers to authenticated;
 grant select, insert, update on public.opening_hours to authenticated;
 grant select, update on public.settings to authenticated;
 grant select on public.staff to authenticated;

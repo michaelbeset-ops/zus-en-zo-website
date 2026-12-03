@@ -2719,3 +2719,40 @@ body { position: relative; width: 100%; max-width: 100%; }
 .footer-credit:hover { color: var(--gold-soft); text-decoration-color: currentColor; }
 .footer .container.footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; }
 @media (max-width: 899px) { .footer .container.footer-bottom { flex-direction: column; gap: 6px; } }
+
+/* Kalender in het reserveervenster */
+.cal { background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 12px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal-month { font-family: var(--serif); font-size: 18px; font-weight: 500; text-transform: capitalize; }
+.cal-nav {
+  width: 36px; height: 36px; border-radius: 4px; border: 1px solid var(--line);
+  background: transparent; font-size: 20px; line-height: 1; color: var(--ink);
+}
+.cal-nav:hover:not(:disabled) { border-color: var(--aubergine); color: var(--aubergine); }
+.cal-nav:disabled { opacity: 0.3; cursor: not-allowed; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-wd {
+  text-align: center; font-family: var(--mono); font-size: 10px;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-mute); padding: 4px 0;
+}
+.cal-day {
+  aspect-ratio: 1 / 1; min-height: 34px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line-soft); border-radius: 4px;
+  background: transparent; font-family: var(--mono); font-size: 13px; color: var(--ink);
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.cal-day:hover:not(:disabled) { border-color: var(--aubergine); color: var(--aubergine); }
+.cal-day.selected { background: var(--aubergine); border-color: var(--aubergine); color: var(--paper); }
+.cal-day.cal-today:not(.selected) { border-color: var(--aubergine-soft); }
+.cal-empty { border: 0; }
+.cal-out { border-color: transparent; color: var(--ink-mute); opacity: 0.4; cursor: default; }
+.cal-closed, .cal-legend-x {
+  position: relative; border-color: transparent; color: var(--ink-mute); cursor: not-allowed;
+}
+.cal-closed::after, .cal-legend-x::after {
+  content: ""; position: absolute; left: 22%; right: 22%; top: 50%;
+  border-top: 1.5px solid #8A3B2E; transform: rotate(-40deg); opacity: 0.6;
+}
+.cal-legend { margin: 10px 0 0; font-size: 12px; color: var(--ink-soft); display: flex; align-items: center; gap: 8px; }
+.cal-legend-x { display: inline-block; padding: 2px 6px; font-family: var(--mono); font-size: 12px; }

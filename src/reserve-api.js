@@ -19,7 +19,7 @@
   const DEFAULT_CONFIG = {
     types: [
       { id: "lunch", name: "Lunch", description: "Belegde broodjes, salades, koffie & lekkers", tag: "", days: [1, 2, 3, 4, 5, 6], first_slot: "11:30", last_slot: "15:00", interval_min: 30 },
-      { id: "hightea", name: "High Moments", description: "High tea, high bites of high cocktail", tag: "", days: [1, 2, 3, 4, 5, 6], first_slot: "13:00", last_slot: "15:00", interval_min: 30, options: ["High tea", "High bites", "High cocktail"] },
+      { id: "hightea", name: "High Moments", description: "High tea, high bites of high cocktail", tag: "", days: [1, 2, 3, 4, 5, 6], first_slot: "14:00", day_first_slot: { 5: "14:30", 6: "14:30", 7: "14:30" }, last_slot: "15:00", interval_min: 30, options: ["High tea", "High bites", "High cocktail"] },
       { id: "diner", name: "Diner", description: "We trekken alles uit de kast", tag: "Alleen op vrijdagavond", days: [5], first_slot: "17:30", last_slot: "19:00", interval_min: 30 },
     ],
     hours: [
@@ -31,6 +31,8 @@
       { isodow: 6, closed: false, open_time: "10:00", close_time: "17:00", note: "", highlight: false },
       { isodow: 7, closed: false, open_time: "11:00", close_time: "17:00", note: "Alleen koopzondag (laatste zondag van de maand)", highlight: false },
     ],
+    closed_days: [],   // datums die de hele dag dicht zijn (Sluitingen)
+    extra_days: [],    // [{ date, types }]: extra open dagen
     settings: {
       max_guests_online: 8,
       min_minutes_ahead: 60,
@@ -77,6 +79,8 @@
         current = {
           types: r.data.types,
           hours: Array.isArray(r.data.hours) && r.data.hours.length === 7 ? r.data.hours : DEFAULT_CONFIG.hours,
+          closed_days: Array.isArray(r.data.closed_days) ? r.data.closed_days : [],
+          extra_days: Array.isArray(r.data.extra_days) ? r.data.extra_days : [],
           settings: Object.assign({}, DEFAULT_CONFIG.settings, r.data.settings || {}),
         };
         window.dispatchEvent(new Event("zz-config"));
@@ -132,11 +136,18 @@
     return parts.length === 1 ? parts[0] : parts.slice(0, -1).join(", ") + " en " + parts[parts.length - 1];
   }
 
-  // Kan dit type op deze datum? (soort actief op die weekdag en café open)
+  const isClosedDay = (dateStr) => (current.closed_days || []).indexOf(dateStr) !== -1;
+  const extraDay = (dateStr) => (current.extra_days || []).find((x) => x.date === dateStr) || null;
+
+  // Kan dit type op deze datum? Spiegelt slots_for() in de database: een
+  // extra open dag gaat voor, anders moet de soort op die weekdag kunnen en
+  // het café open zijn. Een dag die bij Sluitingen helemaal dicht staat kan niet.
   function dayAllowed(type, dateStr) {
-    if (!type || !dateStr) return false;
+    if (!type || !dateStr || isClosedDay(dateStr)) return false;
+    const x = extraDay(dateStr);
+    if (x && (x.types || []).indexOf(type.id) !== -1) return true;
     const dow = isoDow(dateStr);
-    const h = current.hours.find((x) => x.isodow === dow);
+    const h = current.hours.find((y) => y.isodow === dow);
     return (type.days || []).indexOf(dow) !== -1 && !(h && h.closed);
   }
 
@@ -151,11 +162,19 @@
   const toMin = (t) => parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3, 5), 10);
   const toTime = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 
+  // Eerste tijd van een soort op een weekdag (day_first_slot gaat voor).
+  function firstSlot(type, dow) {
+    const o = dow && type.day_first_slot && type.day_first_slot[String(dow)];
+    return o || type.first_slot;
+  }
+
   // Spiegelt slots_for() in de database; alleen voor als die onbereikbaar is.
-  function slotsFor(type) {
+  // Met dateStr telt de afwijkende eerste tijd van die weekdag mee.
+  function slotsFor(type, dateStr) {
     const out = [];
     if (!type) return out;
-    for (let m = toMin(type.first_slot); m <= toMin(type.last_slot); m += type.interval_min || 30) out.push(toTime(m));
+    const first = firstSlot(type, dateStr ? isoDow(dateStr) : null);
+    for (let m = toMin(first); m <= toMin(type.last_slot); m += type.interval_min || 30) out.push(toTime(m));
     return out;
   }
 
@@ -195,6 +214,6 @@
   window.ReserveApi = {
     configured, url, key, DEFAULT_CONFIG,
     loadConfig, getConfig, availability, call, message,
-    localDate, isoDow, daysText, dayAllowed, bookableDays, slotsFor, siteHours, DAY_NAMES,
+    localDate, isoDow, daysText, dayAllowed, bookableDays, slotsFor, firstSlot, isClosedDay, extraDay, siteHours, DAY_NAMES,
   };
 })();
