@@ -250,7 +250,7 @@ as $$ select split_part(p_time, ':', 1)::int * 60 + split_part(p_time, ':', 2)::
 -- Tijdsloten voor een soort op een datum, volgens reservation_types,
 -- opening_hours (een dag die dicht staat heeft geen sloten) en
 -- extra_open_days (die gaan voor). day_first_slot kan per weekdag een latere
--- of vroegere eerste tijd geven.
+-- of vroegere eerste tijd geven; vóór de openingstijd van die dag nooit.
 create or replace function public.slots_for(p_type text, p_date date)
 returns text[]
 language sql
@@ -267,6 +267,8 @@ as $$
       public.to_min(t.last_slot), t.interval_min) as m
    where t.id = p_type
      and t.active
+     -- Nooit een tijd voordat het café die dag opengaat.
+     and (h.open_time is null or m >= public.to_min(h.open_time))
      and (x.date is not null
           or (not h.closed and extract(isodow from p_date)::smallint = any (t.days)));
 $$;

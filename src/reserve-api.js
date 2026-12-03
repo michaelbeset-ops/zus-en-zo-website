@@ -173,8 +173,11 @@
   function slotsFor(type, dateStr) {
     const out = [];
     if (!type) return out;
-    const first = firstSlot(type, dateStr ? isoDow(dateStr) : null);
-    for (let m = toMin(first); m <= toMin(type.last_slot); m += type.interval_min || 30) out.push(toTime(m));
+    const dow = dateStr ? isoDow(dateStr) : null;
+    const first = firstSlot(type, dow);
+    const h = dow && current.hours.find((x) => x.isodow === dow);
+    const opens = h && h.open_time ? toMin(h.open_time) : 0;   // nooit voor openingstijd
+    for (let m = toMin(first); m <= toMin(type.last_slot); m += type.interval_min || 30) if (m >= opens) out.push(toTime(m));
     return out;
   }
 
