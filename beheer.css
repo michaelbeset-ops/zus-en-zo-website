@@ -356,3 +356,9 @@ body.beheer .bh-tablechip.on, body.beheer .bh-day.on { background: var(--aubergi
 @media (max-width: 759px) { .bh-brand img { height: 26px; } }
 button.bh-brand { background: none; border: 0; padding: 4px 0; cursor: pointer; font: inherit; }
 button.bh-brand:focus-visible { outline: 2px solid var(--gold-soft); outline-offset: 4px; border-radius: 2px; }
+
+/* Soorten: andere eerste tijd per dag */
+.bh-dayfirst { margin: 8px 0 4px; }
+.bh-dayfirst-grid { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.bh-dayfirst-item { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 13px; }
+.bh-dayfirst-item .bh-time { width: 84px; padding: 8px 10px; }

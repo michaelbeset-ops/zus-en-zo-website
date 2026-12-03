@@ -862,7 +862,7 @@ function OpeningHours() {
 // ─── Soorten reservering en tijden ────────────────────────────────────────────
 
 function TypeEditor({ t, existingIds, onSaved, onDeleted }) {
-  const [f, setF] = useState({ ...t, optionsText: (t.options || []).join(", ") });
+  const [f, setF] = useState({ ...t, optionsText: (t.options || []).join(", "), day_first_slot: { ...(t.day_first_slot || {}) } });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
@@ -870,8 +870,23 @@ function TypeEditor({ t, existingIds, onSaved, onDeleted }) {
   const options = f.optionsText.split(",").map((o) => o.trim()).filter(Boolean);
   const toggleDay = (d) => set("days", f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d].sort());
 
+  const setDayFirst = (d, v) => set("day_first_slot", { ...f.day_first_slot, [d]: v });
+
   const first = normTime(f.first_slot), last = normTime(f.last_slot);
-  const slots = TIME_RE.test(first) && TIME_RE.test(last) && last >= first ? api.slotsFor({ ...f, first_slot: first, last_slot: last }) : [];
+  // Afwijkende eerste tijden alleen voor gekozen dagen, en alleen als ze gevuld zijn.
+  const dayFirst = {};
+  f.days.forEach((d) => { const v = normTime(f.day_first_slot[d]); if (v) dayFirst[String(d)] = v; });
+  const valid = TIME_RE.test(first) && TIME_RE.test(last) && last >= first;
+  // Voorbeeld van de tijden, per groep dagen met dezelfde tijden.
+  const slotGroups = [];
+  if (valid) {
+    f.days.forEach((d) => {
+      const fs = TIME_RE.test(dayFirst[d] || "") ? dayFirst[d] : first;
+      const list = fs <= last ? api.slotsFor({ ...f, first_slot: fs, last_slot: last, day_first_slot: {} }).join(", ") : "";
+      const g = slotGroups.find((x) => x.list === list);
+      if (g) g.days.push(d); else slotGroups.push({ list, days: [d] });
+    });
+  }
 
   const save = async (e) => {
     e.preventDefault();
@@ -880,6 +895,10 @@ function TypeEditor({ t, existingIds, onSaved, onDeleted }) {
     if (!TIME_RE.test(first) || !TIME_RE.test(last)) return setError("Vul de tijden in als uu:mm, bijvoorbeeld 11:30.");
     if (last < first) return setError("De laatste tijd moet na de eerste tijd liggen.");
     if (f.days.length === 0 && f.active) return setError("Kies minstens een dag, of zet de soort op niet actief.");
+    for (const d of Object.keys(dayFirst)) {
+      if (!TIME_RE.test(dayFirst[d])) return setError(`Vul de eerste tijd op ${DAY_LONG[d].toLowerCase()} in als uu:mm, of laat hem leeg.`);
+      if (dayFirst[d] > last) return setError(`De eerste tijd op ${DAY_LONG[d].toLowerCase()} ligt na de laatste tijd.`);
+    }
     if (options.length > 8) return setError("Maximaal 8 keuzes.");
     if (options.some((o) => o.length > 40)) return setError("Houd elke keuze korter dan 40 tekens.");
     setBusy(true);
@@ -893,6 +912,8 @@ function TypeEditor({ t, existingIds, onSaved, onDeleted }) {
       id, name: f.name.trim(), description: (f.description || "").trim(), tag: (f.tag || "").trim(),
       active: f.active, sort_order: Number(f.sort_order) || 0, days: f.days,
       first_slot: first, last_slot: last, interval_min: Number(f.interval_min),
+      // Alleen meesturen als de database de kolom al kent (schema.sql bijgewerkt).
+      ...(t.isNew || "day_first_slot" in t ? { day_first_slot: dayFirst } : {}),
       options: [...new Set(options)],
     };
     const { error } = t.isNew
@@ -965,7 +986,26 @@ function TypeEditor({ t, existingIds, onSaved, onDeleted }) {
           </label>
         ))}
       </fieldset>
-      <p className="bh-help">Gasten kunnen kiezen uit: {slots.length ? slots.join(", ") : "geen tijden"}. Dagen die bij Openingstijden dicht staan, vallen automatisch af.</p>
+      {f.days.length > 0 && (
+        <div className="bh-dayfirst">
+          <span className="field-label">Andere eerste tijd op een dag (niet verplicht)</span>
+          <div className="bh-dayfirst-grid">
+            {f.days.map((d) => (
+              <label key={d} className="bh-dayfirst-item">
+                <span>{DAY_SHORT[d]}</span>
+                <TimeField id={`t-df-${f.id}-${d}`} label={`${DAY_LONG[d]}: eerste tijd`} value={f.day_first_slot[d] || ""} onChange={(v) => setDayFirst(d, v)} />
+              </label>
+            ))}
+          </div>
+          <p className="bh-help">Leeg = de eerste tijd hierboven ({TIME_RE.test(first) ? first : "uu:mm"}).</p>
+        </div>
+      )}
+      <p className="bh-help">
+        Gasten kunnen kiezen uit: {slotGroups.length === 0 ? "geen tijden" : slotGroups.length === 1
+          ? (slotGroups[0].list || "geen tijden")
+          : slotGroups.map((g) => `${g.days.map((d) => DAY_SHORT[d].toLowerCase()).join(", ")}: ${g.list || "geen tijden"}`).join(" · ")}.
+        {" "}Dagen die bij Openingstijden dicht staan, vallen automatisch af.
+      </p>
       <Alert kind="error">{error}</Alert>
       <Alert>{msg}</Alert>
       <div className="bh-actions">
@@ -1006,7 +1046,7 @@ function Types() {
       {!types ? <p className="bh-muted">Laden…</p> : (
         <div className="bh-stack">
           {adding && <TypeEditor key="nieuw" t={adding} existingIds={(types || []).map((x) => x.id)} onSaved={() => { setAdding(null); load(); }} onDeleted={() => setAdding(null)} />}
-          {types.map((t) => <TypeEditor key={t.id + t.name + t.first_slot + t.last_slot + t.active} t={t} onSaved={load} onDeleted={load} />)}
+          {types.map((t) => <TypeEditor key={t.id + t.name + t.first_slot + t.last_slot + t.active + JSON.stringify(t.day_first_slot || {})} t={t} onSaved={load} onDeleted={load} />)}
         </div>
       )}
     </section>
@@ -1098,6 +1138,136 @@ function Closures() {
               </div>
               <div className="bh-res-actions">
                 <button className="btn" onClick={() => remove(c.id)}>Weghalen</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+// ─── Extra open dagen ──────────────────────────────────────────────────────────
+// Dagen waarop gasten online kunnen reserveren terwijl dat op die weekdag
+// normaal niet kan, zoals zondagen in december en koopzondagen.
+
+// Laatste zondag van elke maand, vanaf vandaag, voor n maanden.
+function lastSundays(n) {
+  const out = [];
+  const now = new Date();
+  for (let i = 0; i < n; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() + i + 1, 0, 12); // laatste dag van de maand
+    d.setDate(d.getDate() - d.getDay());                                  // terug naar zondag
+    const s = api.localDate(d);
+    if (s >= todayStr()) out.push(s);
+  }
+  return out;
+}
+
+function ExtraDays() {
+  const [items, setItems] = useState([]);
+  const [types, setTypes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [date, setDate] = useState("");
+  const [picked, setPicked] = useState(null);   // null = nog niet geladen
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [msg, setMsg] = useState("");
+
+  const load = useCallback(async () => {
+    const [x, t] = await Promise.all([
+      sb.from("extra_open_days").select("*").gte("date", todayStr()).order("date"),
+      sb.from("reservation_types").select("id, name, active, days").order("sort_order").order("name"),
+    ]);
+    setLoading(false);
+    if (x.error || t.error) { setError("Extra dagen laden lukte niet."); return; }
+    setItems(x.data || []);
+    const active = (t.data || []).filter((r) => r.active);
+    setTypes(active);
+    // Standaard: alle soorten die niet maar op één dag kunnen (dus geen diner).
+    setPicked((p) => p || active.filter((r) => (r.days || []).length > 1).map((r) => r.id));
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const toggle = (id) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
+  const typeName = (id) => (types.find((t) => t.id === id) || { name: id }).name;
+
+  const save = async (dates, n) => {
+    if (!picked || picked.length === 0) { setError("Kies minstens één soort die gasten die dag kunnen reserveren."); return; }
+    setSaving(true); setError(""); setMsg("");
+    const rows = dates.map((d) => ({ date: d, types: picked, note: n || null }));
+    const { error } = await sb.from("extra_open_days").upsert(rows, { onConflict: "date", ignoreDuplicates: true });
+    setSaving(false);
+    if (error) { setError(dbMessage(error, "Opslaan lukte niet.")); return false; }
+    load();
+    return true;
+  };
+
+  const add = async (e) => {
+    e.preventDefault();
+    if (!date) return;
+    if (items.some((x) => x.date === date)) { setError("Deze dag staat er al bij. Haal hem eerst weg om hem te wijzigen."); return; }
+    if (await save([date], note.trim())) { setDate(""); setNote(""); }
+  };
+
+  const addKoop = async () => {
+    const dates = lastSundays(12).filter((d) => !items.some((x) => x.date === d));
+    if (dates.length === 0) { setMsg("Alle koopzondagen van het komende jaar staan er al bij."); return; }
+    if (await save(dates, "Koopzondag")) setMsg(`${plural(dates.length, "koopzondag", "koopzondagen")} toegevoegd. Haal weg wat niet klopt.`);
+  };
+
+  const remove = async (d) => {
+    const { error } = await sb.from("extra_open_days").delete().eq("date", d);
+    if (error) setError("Weghalen lukte niet.");
+    load();
+  };
+
+  return (
+    <section style={{ marginTop: 40 }}>
+      <h2 className="bh-h2">Extra open dagen</h2>
+      <p className="bh-muted">Open op een dag waarop online reserveren normaal niet kan, zoals de zondagen in december of een koopzondag? Zet de datum hier, dan kunnen gasten die dag online reserveren voor de soorten die je aanvinkt. De tijden komen uit Soorten en tijden.</p>
+      <form className="bh-card bh-form" onSubmit={add}>
+        <div className="bh-form-grid">
+          <div className="field">
+            <label className="field-label" htmlFor="x-date">Datum</label>
+            <input id="x-date" type="date" className="date-input" min={todayStr()} value={date} onChange={(e) => setDate(e.target.value)} />
+            {date && <p className="bh-help">{fmtLong(date)}</p>}
+          </div>
+          <div className="field bh-grow">
+            <label className="field-label" htmlFor="x-note">Notitie (alleen voor jezelf)</label>
+            <input id="x-note" className="text-input" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Bijv. koopzondag, kerstmarkt" />
+          </div>
+        </div>
+        <fieldset className="bh-days">
+          <legend className="field-label">Wat kan er online</legend>
+          {types.map((t) => (
+            <label key={t.id} className={"bh-day" + (picked && picked.includes(t.id) ? " on" : "")}>
+              <input type="checkbox" checked={!!picked && picked.includes(t.id)} onChange={() => toggle(t.id)} />
+              {t.name}
+            </label>
+          ))}
+        </fieldset>
+        <Alert kind="error">{error}</Alert>
+        <Alert>{msg}</Alert>
+        <div className="bh-actions">
+          <button className="btn btn-primary" type="submit" disabled={saving || !date}>{saving ? "Opslaan…" : "Extra dag toevoegen"}</button>
+          <button className="btn" type="button" disabled={saving} onClick={addKoop}>Koopzondagen komend jaar toevoegen</button>
+        </div>
+        <p className="bh-help">Koopzondag = de laatste zondag van de maand. Een dag die bij Sluitingen helemaal dicht staat, blijft dicht.</p>
+      </form>
+
+      {loading ? <p className="bh-muted">Laden…</p> : items.length === 0 ? <p className="bh-empty">Geen extra open dagen.</p> : (
+        <ul className="bh-list">
+          {items.map((x) => (
+            <li key={x.date} className="bh-res">
+              <div className="bh-res-time"><strong>{fmtShort(x.date)}</strong></div>
+              <div className="bh-res-main">
+                <div className="bh-res-head"><span className="bh-res-name">{(x.types || []).map(typeName).join(", ")}</span></div>
+                {x.note && <p className="bh-res-msg">{x.note}</p>}
+              </div>
+              <div className="bh-res-actions">
+                <button className="btn" onClick={() => remove(x.date)}>Weghalen</button>
               </div>
             </li>
           ))}
@@ -1344,7 +1514,7 @@ const TABS = [
   ["tafels", "Tafels"],
   ["openingstijden", "Openingstijden"],
   ["soorten", "Soorten en tijden"],
-  ["sluitingen", "Sluitingen"],
+  ["sluitingen", "Sluitingen en extra dagen"],
   ["mailinglijst", "Mailinglijst"],
   ["instellingen", "Instellingen"],
 ];
@@ -1423,7 +1593,7 @@ function Beheer() {
         {view === "tafels" && <TablesAdmin />}
         {view === "openingstijden" && <OpeningHours />}
         {view === "soorten" && <Types />}
-        {view === "sluitingen" && <Closures />}
+        {view === "sluitingen" && <React.Fragment><Closures /><ExtraDays /></React.Fragment>}
         {view === "mailinglijst" && <Subscribers />}
         {view === "instellingen" && <Settings token={token} />}
       </main>
