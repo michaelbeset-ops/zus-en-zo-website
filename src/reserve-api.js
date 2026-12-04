@@ -40,6 +40,7 @@
       ask_marketing: true,
       marketing_text: "Ja, stuur me af en toe nieuws en acties van Zus & Zo per mail. Afmelden kan altijd.",
       auto_confirm: true,
+      same_day_until: "11:00",   // vandaag online reserveren kan tot deze tijd
     },
   };
 
@@ -136,14 +137,25 @@
     return parts.length === 1 ? parts[0] : parts.slice(0, -1).join(", ") + " en " + parts[parts.length - 1];
   }
 
+  // Is online reserveren voor vandaag al dicht (settings.same_day_until voorbij)?
+  function sameDayClosed(dateStr) {
+    const until = current.settings && current.settings.same_day_until;
+    if (!until) return false;
+    const now = new Date();
+    const hhmm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+    return dateStr <= localDate(now) && hhmm >= until;
+  }
+
   const isClosedDay = (dateStr) => (current.closed_days || []).indexOf(dateStr) !== -1;
   const extraDay = (dateStr) => (current.extra_days || []).find((x) => x.date === dateStr) || null;
 
   // Kan dit type op deze datum? Spiegelt slots_for() in de database: een
   // extra open dag gaat voor, anders moet de soort op die weekdag kunnen en
   // het café open zijn. Een dag die bij Sluitingen helemaal dicht staat kan niet.
-  function dayAllowed(type, dateStr) {
+  // Met ignoreSameDay telt de tijdgrens voor vandaag niet mee.
+  function dayAllowed(type, dateStr, ignoreSameDay) {
     if (!type || !dateStr || isClosedDay(dateStr)) return false;
+    if (!ignoreSameDay && sameDayClosed(dateStr)) return false;
     const x = extraDay(dateStr);
     if (x && (x.types || []).indexOf(type.id) !== -1) return true;
     const dow = isoDow(dateStr);
@@ -197,7 +209,7 @@
     const PHONE = (window.BRAND && window.BRAND.phone) || "076 504 1134";
     switch (code) {
       case "vol": return "Dit tijdstip zit inmiddels vol. Kies een ander tijdstip.";
-      case "gesloten": return "Op dit moment zijn we gesloten. Kies een andere dag of tijd.";
+      case "gesloten": return `Dit tijdstip is online niet meer te reserveren. Kies een andere dag, of bel ons op ${PHONE}.`;
       case "ongeldig": return "Er klopt iets niet in de gegevens. Kijk ze nog even na.";
       case "te_veel": return `Je hebt net al een paar aanvragen gedaan. Bel ons even op ${PHONE}, dan regelen we het samen.`;
       case "niet_gevonden": return "We kunnen dit niet vinden. Klopt de link uit je mail?";
@@ -217,6 +229,6 @@
   window.ReserveApi = {
     configured, url, key, DEFAULT_CONFIG,
     loadConfig, getConfig, availability, call, message,
-    localDate, isoDow, daysText, dayAllowed, bookableDays, slotsFor, firstSlot, isClosedDay, extraDay, siteHours, DAY_NAMES,
+    localDate, isoDow, daysText, dayAllowed, bookableDays, slotsFor, firstSlot, isClosedDay, extraDay, sameDayClosed, siteHours, DAY_NAMES,
   };
 })();

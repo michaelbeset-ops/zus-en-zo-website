@@ -1440,6 +1440,8 @@ function Settings({ token }) {
     e.preventDefault();
     setSaved(""); setError("");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.notify_email.trim())) return setError("Vul een geldig e-mailadres in voor de meldingen.");
+    const sameDay = normTime(s.same_day_until || "");
+    if (sameDay && !TIME_RE.test(sameDay)) return setError("Vul de tijd voor reserveren op dezelfde dag in als uu:mm, bijvoorbeeld 11:00, of laat hem leeg.");
     setBusy(true);
     const { error } = await sb.from("settings").update({
       max_guests_window: Number(s.max_guests_window),
@@ -1451,6 +1453,7 @@ function Settings({ token }) {
       notify_email: s.notify_email.trim(),
       ask_marketing: !!s.ask_marketing,
       marketing_text: s.marketing_text.trim(),
+      ...("same_day_until" in s ? { same_day_until: sameDay || null } : {}),
       updated_at: new Date().toISOString(),
     }).eq("id", 1);
     setBusy(false);
@@ -1485,6 +1488,13 @@ function Settings({ token }) {
           {num("max_guests_online", "Maximaal personen per online reservering", "Grotere groepen vragen we te bellen.", 1, 50)}
           {num("min_minutes_ahead", "Minimaal minuten van tevoren", "Hoe kort van tevoren iemand nog online kan reserveren.", 0, 10080)}
           {num("max_days_ahead", "Maximaal dagen vooruit", "Hoe ver vooruit de agenda openstaat.", 1, 730)}
+          {"same_day_until" in s && (
+            <div className="field">
+              <label className="field-label" htmlFor="s-sameday">Voor vandaag online reserveren tot</label>
+              <TimeField id="s-sameday" value={s.same_day_until || ""} onChange={(v) => setS({ ...s, same_day_until: v })} />
+              <p className="bh-help">Na deze tijd kunnen gasten voor dezelfde dag alleen nog bellen. Leeg = geen grens.</p>
+            </div>
+          )}
         </div>
         <h3 className="bh-h3">Meldingen</h3>
         <div className="field">
