@@ -59,7 +59,7 @@ reserveringen, instellingen en wachtwoorden blijven staan.
 | **Soorten en tijden** | Lunch, High Moments, diner en eventueel nieuwe soorten: naam, omschrijving, keuzes voor de gast (zoals high tea, high bites, high cocktail), dagen, eerste en laatste tijd (en desgewenst een andere eerste tijd per dag), elk kwartier/half uur/uur, aan of uit. |
 | **Sluitingen en extra dagen** | Een hele dag of een deel ervan dicht (vakantie, besloten feest); een hele dag dicht staat doorgestreept in de kalender op de site. Extra open dagen: online reserveren op een dag die normaal niet kan, zoals zondagen in december, met een knop voor alle koopzondagen (laatste zondag van de maand). |
 | **Mailinglijst** | Gasten die zelf toestemming gaven. Zoeken, exporteren (CSV voor bijvoorbeeld MailChimp of Brevo), verwijderen. |
-| **Instellingen** | Capaciteit (gasten tegelijk, hoe lang een tafel bezet is), maximaal per online reservering, termijnen, adres voor meldingen, nieuwsbriefvraag aan/uit en de tekst ervan, en **collega's toegang geven of intrekken**. |
+| **Instellingen** | Capaciteit (gasten tegelijk, hoe lang een tafel bezet is), maximaal per online reservering, termijnen (ook tot hoe laat gasten voor dezelfde dag online kunnen reserveren), adres voor meldingen, nieuwsbriefvraag aan/uit en de tekst ervan, en **collega's toegang geven of intrekken**. |
 
 ## Google-reviews op de homepage (niet verplicht)
 

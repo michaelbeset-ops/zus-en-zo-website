@@ -170,6 +170,17 @@ create table if not exists public.settings (
   updated_at         timestamptz not null default now()
 );
 insert into public.settings (id) values (1) on conflict (id) do nothing;
+-- Voor dezelfde dag online reserveren kan tot deze tijd, daarna telefonisch.
+-- Leeg = geen grens. Bij het toevoegen eenmalig 11:00 (verzoek van het café).
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'settings' and column_name = 'same_day_until') then
+    alter table public.settings add column same_day_until text
+      check (same_day_until is null or same_day_until ~ '^([01]\d|2[0-3]):[0-5]\d$');
+    update public.settings set same_day_until = '11:00' where id = 1;
+  end if;
+end $$;
 -- Elke reservering is meteen bevestigd (er is geen stap 'te bevestigen' meer).
 update public.settings set auto_confirm = true where id = 1 and not auto_confirm;
 
@@ -290,6 +301,21 @@ as $$
   );
 $$;
 
+-- Is online reserveren voor deze datum al dicht omdat het vandaag is en de
+-- tijd uit settings.same_day_until voorbij is?
+create or replace function public.same_day_closed(p_date date)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce((
+    select p_date <= (public.nl_now())::date
+           and (public.nl_now())::time >= same_day_until::time
+      from public.settings where id = 1 and same_day_until is not null), false);
+$$;
+
 -- Hoogste aantal gasten tegelijk binnen, als er p_extra gasten om p_time
 -- binnenkomen. Een tafel is bezet gedurende settings.table_minutes. We
 -- kijken naar elk moment waarop er iemand binnenkomt tijdens het bezoek van
@@ -359,7 +385,8 @@ as $$
       select json_build_object(
                'max_guests_online', max_guests_online, 'min_minutes_ahead', min_minutes_ahead,
                'max_days_ahead', max_days_ahead, 'ask_marketing', ask_marketing,
-               'marketing_text', marketing_text, 'auto_confirm', auto_confirm)
+               'marketing_text', marketing_text, 'auto_confirm', auto_confirm,
+               'same_day_until', same_day_until)
         from public.settings where id = 1)
   );
 $$;
@@ -389,6 +416,8 @@ begin
       available := false; reason := 'te_ver';
     elsif slot_ts < public.nl_now() + make_interval(mins => s.min_minutes_ahead) then
       available := false; reason := 'voorbij';
+    elsif public.same_day_closed(p_date) then
+      available := false; reason := 'telefonisch';
     elsif public.slot_blocked(p_date, t) then
       available := false; reason := 'gesloten';
     elsif public.window_load(p_date, t, g) > s.max_guests_window then
@@ -467,6 +496,9 @@ begin
   end if;
   if (p_date + p_time::time) < public.nl_now() + make_interval(mins => s.min_minutes_ahead) then
     raise exception 'Dit tijdslot is al voorbij' using errcode = 'P0003';
+  end if;
+  if public.same_day_closed(p_date) then
+    raise exception 'Voor vandaag alleen nog telefonisch' using errcode = 'P0002';
   end if;
 
   -- Rem op misbruik: maximaal 3 aanvragen per e-mailadres per uur.

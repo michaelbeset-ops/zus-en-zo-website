@@ -368,6 +368,9 @@ function StepDate({ types, date, setDate, today, maxDate, typesOnDate }) {
     .map((t) => ({ name: t.name, days: api.daysText(api.bookableDays(t)) }))
     .filter((t) => t.days);
   const isOpen = (ds) => types.some((t) => api.dayAllowed(t, ds));
+  const until = api.getConfig().settings.same_day_until;
+  // Vandaag is online dicht door de tijdgrens, maar zou anders wel kunnen: noem het telefoonnummer.
+  const todayPhoneOnly = api.sameDayClosed(today) && types.some((t) => api.dayAllowed(t, today, true));
   return (
     <React.Fragment>
       <h3>Wanneer komen jullie?</h3>
@@ -378,6 +381,12 @@ function StepDate({ types, date, setDate, today, maxDate, typesOnDate }) {
       <div className="field">
         <span className="field-label" id="r-date-label">Datum</span>
         <DateCalendar value={date} onChange={setDate} min={today} max={maxDate} isOpen={isOpen} />
+        {todayPhoneOnly && (
+          <div className="callout" style={{ marginTop: 12 }}>
+            Voor vandaag reserveren kan online tot {until} uur. Daarna graag even bellen:{" "}
+            <a href={window.BRAND.phoneHref}>{window.BRAND.phone}</a>.
+          </div>
+        )}
         {date && <p className="sub" style={{ margin: "8px 0 0" }}>{fmtDate(date)}</p>}
         {date && typesOnDate.length === 0 && (
           <div className="callout" style={{ marginTop: 12 }}>
@@ -439,7 +448,7 @@ function StepType({ types, typeId, setType, choice, setChoice, date }) {
   );
 }
 
-const SLOT_REASON = { vol: "vol", gesloten: "dicht", voorbij: "voorbij", te_ver: "te ver" };
+const SLOT_REASON = { vol: "vol", gesloten: "dicht", voorbij: "voorbij", te_ver: "te ver", telefonisch: "bel ons" };
 
 function StepTime({ label, time, setTime, slots, slotsError, submitError, date }) {
   const noneFree = slots && slots.length > 0 && !slots.some((s) => s.available);
