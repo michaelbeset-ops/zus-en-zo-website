@@ -78,6 +78,27 @@ begin
   end if;
 end $$;
 
+-- Afwijkende laatste tijd per weekdag (zoals day_first_slot), en een
+-- laatste tijd per keuze, bijvoorbeeld {"High tea":"15:30"}: high tea nooit
+-- later dan 15:30, ook als de soort die dag langer doorloopt.
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'reservation_types' and column_name = 'day_last_slot') then
+    alter table public.reservation_types add column day_last_slot jsonb not null default '{}'::jsonb
+      check (jsonb_typeof(day_last_slot) = 'object');
+    alter table public.reservation_types add column option_last_slot jsonb not null default '{}'::jsonb
+      check (jsonb_typeof(option_last_slot) = 'object');
+    -- Verzoek van het café (dec. 2026): High Moments tot 15:30; op vrijdag
+    -- high bites en high cocktail tot 19:30, high tea blijft tot 15:30.
+    update public.reservation_types
+       set last_slot = '15:30',
+           day_last_slot = '{"5":"19:30"}'::jsonb,
+           option_last_slot = case when 'High tea' = any (options) then '{"High tea":"15:30"}'::jsonb else '{}'::jsonb end
+     where id = 'hightea' and first_slot <= '15:30';
+  end if;
+end $$;
+
 create table if not exists public.opening_hours (
   isodow     smallint primary key check (isodow between 1 and 7),
   closed     boolean not null default false,
@@ -275,7 +296,8 @@ as $$
     left join public.extra_open_days x on x.date = p_date and t.id = any (x.types)
     cross join lateral generate_series(
       public.to_min(coalesce(nullif(t.day_first_slot ->> extract(isodow from p_date)::int::text, ''), t.first_slot)),
-      public.to_min(t.last_slot), t.interval_min) as m
+      public.to_min(coalesce(nullif(t.day_last_slot ->> extract(isodow from p_date)::int::text, ''), t.last_slot)),
+      t.interval_min) as m
    where t.id = p_type
      and t.active
      -- Nooit een tijd voordat het café die dag opengaat.
@@ -358,7 +380,8 @@ as $$
                'id', id, 'name', name, 'description', description, 'tag', tag,
                'days', days, 'first_slot', first_slot, 'last_slot', last_slot,
                'interval_min', interval_min, 'options', options,
-               'day_first_slot', day_first_slot) order by sort_order, name)
+               'day_first_slot', day_first_slot, 'day_last_slot', day_last_slot,
+               'option_last_slot', option_last_slot) order by sort_order, name)
         from public.reservation_types where active), '[]'::json),
     -- Datums die dicht zijn (zonder reden), voor de kalender: een sluiting
     -- voor de hele dag, of sluitingen die samen elke tijd van die dag dekken.
@@ -487,6 +510,11 @@ begin
   if coalesce(cardinality(opts), 0) > 0 then
     if p_choice is null or not (p_choice = any (opts)) then
       raise exception 'Kies wat je wilt reserveren' using errcode = 'P0003';
+    end if;
+    -- Laatste tijd voor deze keuze (bijv. high tea tot 15:30).
+    if exists (select 1 from public.reservation_types t
+                where t.id = p_type and p_time > nullif(t.option_last_slot ->> p_choice, '')) then
+      raise exception 'Ongeldig tijdslot voor deze keuze' using errcode = 'P0003';
     end if;
   else
     p_choice := null;
