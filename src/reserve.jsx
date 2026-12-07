@@ -133,10 +133,14 @@ function ReserveModal({ open, onClose, initialType }) {
     return () => { cancelled = true; };
   }, [open, typeId, type && type.first_slot, party, date, slotsVersion]);
 
+  // Sommige keuzes hebben een eigen laatste tijd (bijv. high tea tot 15:30).
+  const cap = window.ReserveApi.optionLast(type, choice);
+  const shownSlots = slots && cap ? slots.filter((s) => s.slot <= cap) : slots;
+
   // Gekozen tijd valt weg als die niet meer beschikbaar is.
   useEffectR(() => {
-    if (time && slots && !slots.some((s) => s.slot === time && s.available)) setTime("");
-  }, [slots]);
+    if (time && shownSlots && !shownSlots.some((s) => s.slot === time && s.available)) setTime("");
+  }, [slots, cap]);
 
   if (!open) return null;
 
@@ -226,7 +230,7 @@ function ReserveModal({ open, onClose, initialType }) {
           ) : step === 3 ? (
             <StepType types={typesOnDate} typeId={typeId} setType={pickType} choice={choice} setChoice={setChoice} date={date} />
           ) : step === 4 ? (
-            <StepTime label={label} time={time} setTime={setTime} slots={slots} slotsError={slotsError} submitError={submitError} date={date} />
+            <StepTime label={label} time={time} setTime={setTime} slots={shownSlots} slotsError={slotsError} submitError={submitError} date={date} />
           ) : (
             <StepDetails
               form={form} setForm={setForm} label={label} party={party} date={date} time={time}

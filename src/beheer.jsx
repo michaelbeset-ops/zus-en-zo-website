@@ -862,7 +862,7 @@ function OpeningHours() {
 // ─── Soorten reservering en tijden ────────────────────────────────────────────
 
 function TypeEditor({ t, existingIds, onSaved, onDeleted }) {
-  const [f, setF] = useState({ ...t, optionsText: (t.options || []).join(", "), day_first_slot: { ...(t.day_first_slot || {}) } });
+  const [f, setF] = useState({ ...t, optionsText: (t.options || []).join(", "), day_first_slot: { ...(t.day_first_slot || {}) }, day_last_slot: { ...(t.day_last_slot || {}) }, option_last_slot: { ...(t.option_last_slot || {}) } });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
@@ -871,18 +871,25 @@ function TypeEditor({ t, existingIds, onSaved, onDeleted }) {
   const toggleDay = (d) => set("days", f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d].sort());
 
   const setDayFirst = (d, v) => set("day_first_slot", { ...f.day_first_slot, [d]: v });
+  const setDayLast = (d, v) => set("day_last_slot", { ...f.day_last_slot, [d]: v });
+  const setOptLast = (o, v) => set("option_last_slot", { ...f.option_last_slot, [o]: v });
 
   const first = normTime(f.first_slot), last = normTime(f.last_slot);
   // Afwijkende eerste tijden alleen voor gekozen dagen, en alleen als ze gevuld zijn.
   const dayFirst = {};
   f.days.forEach((d) => { const v = normTime(f.day_first_slot[d]); if (v) dayFirst[String(d)] = v; });
+  const dayLast = {};
+  f.days.forEach((d) => { const v = normTime(f.day_last_slot[d]); if (v) dayLast[String(d)] = v; });
+  const optLast = {};
+  options.forEach((o) => { const v = normTime(f.option_last_slot[o]); if (v) optLast[o] = v; });
   const valid = TIME_RE.test(first) && TIME_RE.test(last) && last >= first;
   // Voorbeeld van de tijden, per groep dagen met dezelfde tijden.
   const slotGroups = [];
   if (valid) {
     f.days.forEach((d) => {
       const fs = TIME_RE.test(dayFirst[d] || "") ? dayFirst[d] : first;
-      const list = fs <= last ? api.slotsFor({ ...f, first_slot: fs, last_slot: last, day_first_slot: {} }).join(", ") : "";
+      const ls = TIME_RE.test(dayLast[d] || "") ? dayLast[d] : last;
+      const list = fs <= ls ? api.slotsFor({ ...f, first_slot: fs, last_slot: ls, day_first_slot: {}, day_last_slot: {} }).join(", ") : "";
       const g = slotGroups.find((x) => x.list === list);
       if (g) g.days.push(d); else slotGroups.push({ list, days: [d] });
     });
@@ -897,7 +904,16 @@ function TypeEditor({ t, existingIds, onSaved, onDeleted }) {
     if (f.days.length === 0 && f.active) return setError("Kies minstens een dag, of zet de soort op niet actief.");
     for (const d of Object.keys(dayFirst)) {
       if (!TIME_RE.test(dayFirst[d])) return setError(`Vul de eerste tijd op ${DAY_LONG[d].toLowerCase()} in als uu:mm, of laat hem leeg.`);
-      if (dayFirst[d] > last) return setError(`De eerste tijd op ${DAY_LONG[d].toLowerCase()} ligt na de laatste tijd.`);
+    }
+    for (const d of Object.keys(dayLast)) {
+      if (!TIME_RE.test(dayLast[d])) return setError(`Vul de laatste tijd op ${DAY_LONG[d].toLowerCase()} in als uu:mm, of laat hem leeg.`);
+    }
+    for (const d of f.days) {
+      const fs = dayFirst[d] || first, ls = dayLast[d] || last;
+      if (fs > ls) return setError(`Op ${DAY_LONG[d].toLowerCase()} ligt de eerste tijd na de laatste tijd.`);
+    }
+    for (const o of Object.keys(optLast)) {
+      if (!TIME_RE.test(optLast[o])) return setError(`Vul de laatste tijd voor "${o}" in als uu:mm, of laat hem leeg.`);
     }
     if (options.length > 8) return setError("Maximaal 8 keuzes.");
     if (options.some((o) => o.length > 40)) return setError("Houd elke keuze korter dan 40 tekens.");
@@ -914,6 +930,7 @@ function TypeEditor({ t, existingIds, onSaved, onDeleted }) {
       first_slot: first, last_slot: last, interval_min: Number(f.interval_min),
       // Alleen meesturen als de database de kolom al kent (schema.sql bijgewerkt).
       ...(t.isNew || "day_first_slot" in t ? { day_first_slot: dayFirst } : {}),
+      ...(t.isNew || "day_last_slot" in t ? { day_last_slot: dayLast, option_last_slot: optLast } : {}),
       options: [...new Set(options)],
     };
     const { error } = t.isNew
@@ -988,16 +1005,32 @@ function TypeEditor({ t, existingIds, onSaved, onDeleted }) {
       </fieldset>
       {f.days.length > 0 && (
         <div className="bh-dayfirst">
-          <span className="field-label">Andere eerste tijd op een dag (niet verplicht)</span>
+          <span className="field-label">Andere tijden op een dag (niet verplicht)</span>
           <div className="bh-dayfirst-grid">
             {f.days.map((d) => (
-              <label key={d} className="bh-dayfirst-item">
+              <div key={d} className="bh-dayfirst-item">
                 <span>{DAY_SHORT[d]}</span>
                 <TimeField id={`t-df-${f.id}-${d}`} label={`${DAY_LONG[d]}: eerste tijd`} value={f.day_first_slot[d] || ""} onChange={(v) => setDayFirst(d, v)} />
+                <span aria-hidden="true">–</span>
+                <TimeField id={`t-dl-${f.id}-${d}`} label={`${DAY_LONG[d]}: laatste tijd`} value={f.day_last_slot[d] || ""} onChange={(v) => setDayLast(d, v)} />
+              </div>
+            ))}
+          </div>
+          <p className="bh-help">Leeg = de tijden hierboven ({TIME_RE.test(first) ? first : "uu:mm"} – {TIME_RE.test(last) ? last : "uu:mm"}).</p>
+        </div>
+      )}
+      {options.length > 0 && (
+        <div className="bh-dayfirst">
+          <span className="field-label">Laatste tijd per keuze (niet verplicht)</span>
+          <div className="bh-dayfirst-grid">
+            {options.map((o) => (
+              <label key={o} className="bh-dayfirst-item">
+                <span>{o}</span>
+                <TimeField id={`t-ol-${f.id}-${slugify(o)}`} label={`${o}: laatste tijd`} value={f.option_last_slot[o] || ""} onChange={(v) => setOptLast(o, v)} />
               </label>
             ))}
           </div>
-          <p className="bh-help">Leeg = de eerste tijd hierboven ({TIME_RE.test(first) ? first : "uu:mm"}).</p>
+          <p className="bh-help">Bijvoorbeeld high tea nooit later dan 15:30, ook als de rest die dag langer kan. Leeg = zelfde als de soort.</p>
         </div>
       )}
       <p className="bh-help">
@@ -1046,7 +1079,7 @@ function Types() {
       {!types ? <p className="bh-muted">Laden…</p> : (
         <div className="bh-stack">
           {adding && <TypeEditor key="nieuw" t={adding} existingIds={(types || []).map((x) => x.id)} onSaved={() => { setAdding(null); load(); }} onDeleted={() => setAdding(null)} />}
-          {types.map((t) => <TypeEditor key={t.id + t.name + t.first_slot + t.last_slot + t.active + JSON.stringify(t.day_first_slot || {})} t={t} onSaved={load} onDeleted={load} />)}
+          {types.map((t) => <TypeEditor key={t.id + t.name + t.first_slot + t.last_slot + t.active + JSON.stringify([t.day_first_slot, t.day_last_slot, t.option_last_slot])} t={t} onSaved={load} onDeleted={load} />)}
         </div>
       )}
     </section>

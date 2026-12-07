@@ -19,7 +19,7 @@
   const DEFAULT_CONFIG = {
     types: [
       { id: "lunch", name: "Lunch", description: "Belegde broodjes, salades, koffie & lekkers", tag: "", days: [1, 2, 3, 4, 5, 6], first_slot: "11:30", last_slot: "15:00", interval_min: 30 },
-      { id: "hightea", name: "High Moments", description: "High tea, high bites of high cocktail", tag: "", days: [1, 2, 3, 4, 5, 6], first_slot: "14:00", day_first_slot: { 5: "14:30", 6: "14:30", 7: "14:30" }, last_slot: "15:00", interval_min: 30, options: ["High tea", "High bites", "High cocktail"] },
+      { id: "hightea", name: "High Moments", description: "High tea, high bites of high cocktail", tag: "", days: [1, 2, 3, 4, 5, 6], first_slot: "14:00", day_first_slot: { 5: "14:30", 6: "14:30", 7: "14:30" }, last_slot: "15:30", day_last_slot: { 5: "19:30" }, option_last_slot: { "High tea": "15:30" }, interval_min: 30, options: ["High tea", "High bites", "High cocktail"] },
       { id: "diner", name: "Diner", description: "We trekken alles uit de kast", tag: "Alleen op vrijdagavond", days: [5], first_slot: "17:30", last_slot: "19:00", interval_min: 30 },
     ],
     hours: [
@@ -180,6 +180,17 @@
     return o || type.first_slot;
   }
 
+  // Laatste tijd van een soort op een weekdag (day_last_slot gaat voor).
+  function lastSlot(type, dow) {
+    const o = dow && type.day_last_slot && type.day_last_slot[String(dow)];
+    return o || type.last_slot;
+  }
+
+  // Laatste tijd voor een keuze binnen een soort (bijv. high tea tot 15:30), of null.
+  function optionLast(type, choice) {
+    return (type && choice && type.option_last_slot && type.option_last_slot[choice]) || null;
+  }
+
   // Spiegelt slots_for() in de database; alleen voor als die onbereikbaar is.
   // Met dateStr telt de afwijkende eerste tijd van die weekdag mee.
   function slotsFor(type, dateStr) {
@@ -189,7 +200,7 @@
     const first = firstSlot(type, dow);
     const h = dow && current.hours.find((x) => x.isodow === dow);
     const opens = h && h.open_time ? toMin(h.open_time) : 0;   // nooit voor openingstijd
-    for (let m = toMin(first); m <= toMin(type.last_slot); m += type.interval_min || 30) if (m >= opens) out.push(toTime(m));
+    for (let m = toMin(first); m <= toMin(lastSlot(type, dow)); m += type.interval_min || 30) if (m >= opens) out.push(toTime(m));
     return out;
   }
 
@@ -229,6 +240,6 @@
   window.ReserveApi = {
     configured, url, key, DEFAULT_CONFIG,
     loadConfig, getConfig, availability, call, message,
-    localDate, isoDow, daysText, dayAllowed, bookableDays, slotsFor, firstSlot, isClosedDay, extraDay, sameDayClosed, siteHours, DAY_NAMES,
+    localDate, isoDow, daysText, dayAllowed, bookableDays, slotsFor, firstSlot, lastSlot, optionLast, isClosedDay, extraDay, sameDayClosed, siteHours, DAY_NAMES,
   };
 })();
