@@ -16,6 +16,7 @@ const STATUS_LABEL = { aangevraagd: "Aangevraagd", bevestigd: "Bevestigd", geann
 const DAY_SHORT = ["", "Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
 const DAY_LONG = ["", "Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag", "Zondag"];
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
 const todayStr = () => api.localDate(new Date());
 const addDays = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return api.localDate(d); };
@@ -877,9 +878,10 @@ function TypeEditor({ t, existingIds, onSaved, onDeleted }) {
   const first = normTime(f.first_slot), last = normTime(f.last_slot);
   // Afwijkende eerste tijden alleen voor gekozen dagen, en alleen als ze gevuld zijn.
   const dayFirst = {};
-  f.days.forEach((d) => { const v = normTime(f.day_first_slot[d]); if (v) dayFirst[String(d)] = v; });
+  // Alle dagen, niet alleen de aangevinkte: ook extra open dagen (zoals zondag) gebruiken deze tijden.
+  ALL_DAYS.forEach((d) => { const v = normTime(f.day_first_slot[d]); if (v) dayFirst[String(d)] = v; });
   const dayLast = {};
-  f.days.forEach((d) => { const v = normTime(f.day_last_slot[d]); if (v) dayLast[String(d)] = v; });
+  ALL_DAYS.forEach((d) => { const v = normTime(f.day_last_slot[d]); if (v) dayLast[String(d)] = v; });
   const optLast = {};
   options.forEach((o) => { const v = normTime(f.option_last_slot[o]); if (v) optLast[o] = v; });
   const valid = TIME_RE.test(first) && TIME_RE.test(last) && last >= first;
@@ -908,7 +910,7 @@ function TypeEditor({ t, existingIds, onSaved, onDeleted }) {
     for (const d of Object.keys(dayLast)) {
       if (!TIME_RE.test(dayLast[d])) return setError(`Vul de laatste tijd op ${DAY_LONG[d].toLowerCase()} in als uu:mm, of laat hem leeg.`);
     }
-    for (const d of f.days) {
+    for (const d of ALL_DAYS) {
       const fs = dayFirst[d] || first, ls = dayLast[d] || last;
       if (fs > ls) return setError(`Op ${DAY_LONG[d].toLowerCase()} ligt de eerste tijd na de laatste tijd.`);
     }
@@ -1003,22 +1005,20 @@ function TypeEditor({ t, existingIds, onSaved, onDeleted }) {
           </label>
         ))}
       </fieldset>
-      {f.days.length > 0 && (
-        <div className="bh-dayfirst">
-          <span className="field-label">Andere tijden op een dag (niet verplicht)</span>
-          <div className="bh-dayfirst-grid">
-            {f.days.map((d) => (
-              <div key={d} className="bh-dayfirst-item">
-                <span>{DAY_SHORT[d]}</span>
-                <TimeField id={`t-df-${f.id}-${d}`} label={`${DAY_LONG[d]}: eerste tijd`} value={f.day_first_slot[d] || ""} onChange={(v) => setDayFirst(d, v)} />
-                <span aria-hidden="true">–</span>
-                <TimeField id={`t-dl-${f.id}-${d}`} label={`${DAY_LONG[d]}: laatste tijd`} value={f.day_last_slot[d] || ""} onChange={(v) => setDayLast(d, v)} />
-              </div>
-            ))}
-          </div>
-          <p className="bh-help">Leeg = de tijden hierboven ({TIME_RE.test(first) ? first : "uu:mm"} – {TIME_RE.test(last) ? last : "uu:mm"}).</p>
+      <div className="bh-dayfirst">
+        <span className="field-label">Andere tijden op een dag (niet verplicht)</span>
+        <div className="bh-dayfirst-grid">
+          {ALL_DAYS.map((d) => (
+            <div key={d} className="bh-dayfirst-item">
+              <span>{DAY_SHORT[d]}</span>
+              <TimeField id={`t-df-${f.id}-${d}`} label={`${DAY_LONG[d]}: eerste tijd`} value={f.day_first_slot[d] || ""} onChange={(v) => setDayFirst(d, v)} />
+              <span aria-hidden="true">–</span>
+              <TimeField id={`t-dl-${f.id}-${d}`} label={`${DAY_LONG[d]}: laatste tijd`} value={f.day_last_slot[d] || ""} onChange={(v) => setDayLast(d, v)} />
+            </div>
+          ))}
         </div>
-      )}
+        <p className="bh-help">Leeg = de tijden hierboven ({TIME_RE.test(first) ? first : "uu:mm"} – {TIME_RE.test(last) ? last : "uu:mm"}). Een dag die niet is aangevinkt gebruikt deze tijden alleen op extra open dagen, zoals zondagen in december.</p>
+      </div>
       {options.length > 0 && (
         <div className="bh-dayfirst">
           <span className="field-label">Laatste tijd per keuze (niet verplicht)</span>
