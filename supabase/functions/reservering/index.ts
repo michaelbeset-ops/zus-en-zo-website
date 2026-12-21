@@ -449,10 +449,24 @@ type Order = {
   time: string; delivery: boolean; address: string; guests: number | null; items: string
 }
 
+// Bezorgen: rond 12:00, op de dag zelf bestellen kan tot 11:00, niet op zondag.
+const ORDER_SAME_DAY_UNTIL = '11:00'
+const ORDER_DELIVERY_TIME = 'Rond 12:00 (afhankelijk van de route)'
+
+// Datum en tijd nu in Nederland (de functie draait in UTC).
+function amsterdamNow(): { date: string; time: string } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Amsterdam', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date())
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ''
+  return { date: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` }
+}
+
 function orderRows(o: Order): string {
   return (o.company ? row('Bedrijf', escape(o.company)) : '') +
     row('Datum', escape(formatDutchDate(o.date))) +
-    (o.time ? row('Tijd', escape(o.time)) : '') +
+    (o.delivery ? row('Bezorgtijd', ORDER_DELIVERY_TIME) : o.time ? row('Afhaaltijd', escape(o.time)) : '') +
     row(o.delivery ? 'Bezorgen op' : 'Afhalen', o.delivery ? nl2br(o.address) : 'Ophalen bij het café') +
     (o.guests ? row('Personen', String(o.guests)) : '') +
     row('Bestelling', nl2br(o.items), true)
@@ -462,7 +476,7 @@ function orderText(o: Order): string[] {
   return [
     o.company ? `Bedrijf:         ${o.company}` : null,
     `Datum:           ${formatDutchDate(o.date)}`,
-    o.time ? `Tijd:            ${o.time}` : null,
+    o.delivery ? `Bezorgtijd:      ${ORDER_DELIVERY_TIME}` : o.time ? `Afhaaltijd:      ${o.time}` : null,
     o.delivery ? `Bezorgen op:     ${o.address}` : 'Afhalen:         ophalen bij het café',
     o.guests ? `Personen:        ${o.guests}` : null,
     '',
@@ -738,13 +752,19 @@ async function handle(req: Request): Promise<Response> {
       p_email: str(body.email, 254),
       p_phone: str(body.phone, 40),
       p_date: str(body.date, 10),
-      p_time: str(body.time, 40) || null,
+      p_time: delivery ? null : (str(body.time, 40) || null),
       p_delivery: delivery,
       p_address: delivery ? str(body.address, 300) : null,
       p_guests: guests,
       p_items: str(body.items, 3000),
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.p_date) || !isEmail(input.p_email)) return json({ ok: false, code: 'ongeldig' }, 400)
+    if (delivery) {
+      if (!input.p_company) return json({ ok: false, code: 'ongeldig' }, 400) // bezorgen alleen voor bedrijven
+      const now = amsterdamNow()
+      if (new Date(input.p_date + 'T12:00:00Z').getUTCDay() === 0) return json({ ok: false, code: 'bezorgen_zondag' }, 400)
+      if (input.p_date === now.date && now.time >= ORDER_SAME_DAY_UNTIL) return json({ ok: false, code: 'bezorgen_te_laat' }, 400)
+    }
 
     const { data: orderId, error } = await rpc<string>('create_order', input)
     if (error || !orderId) return dbFail(error ?? {})

@@ -231,6 +231,8 @@
       case "ongeldig_email": return "Vul een geldig e-mailadres in.";
       case "wachtwoord_kort": return "Kies een wachtwoord van minstens 8 tekens.";
       case "jezelf": return "Je kunt jezelf niet verwijderen.";
+      case "bezorgen_te_laat": return `Voor vandaag bezorgen kon tot 11:00. Kies een andere dag, of bel ons op ${PHONE}.`;
+      case "bezorgen_zondag": return "Op zondag bezorgen we niet. Kies een andere dag.";
       case "mail_mislukt": return `Je bestelling kon niet worden verstuurd. Mail haar naar ${(window.BRAND && window.BRAND.emailOrder) || "bestellen@lunchcafezusenzo.nl"} of bel ons op ${PHONE}.`;
       case "netwerk": return "Geen verbinding. Controleer je internet en probeer het opnieuw.";
       case "niet_ingesteld": return `Online reserveren is nog niet beschikbaar. Bel ons op ${PHONE}, dan zetten we je erin.`;
