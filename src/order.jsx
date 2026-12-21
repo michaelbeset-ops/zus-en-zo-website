@@ -121,7 +121,7 @@ function OrderModal({ open, onClose, mode }) {
               <p className="sub">
                 {delivery
                   ? `We bezorgen bij bedrijven in Etten-Leur, maandag t/m zaterdag ${ORDER_DELIVERY_TIME}, afhankelijk van de route. Vanaf € 35,- gratis. Voor dezelfde dag bestellen kan tot ${ORDER_SAME_DAY_UNTIL}.`
-                  : `Je haalt je bestelling op bij het café, ${B.address} in Etten-Leur. Bezorgen doen we alleen bij bedrijven.`}
+                  : "Je haalt je bestelling zelf op bij Lunchcafé Zus & Zo. Bezorgen doen we alleen bij bedrijven."}
                 {" "}Kijk voor de mogelijkheden op de kaart op deze pagina. We nemen contact met je op om de bestelling te bevestigen.
               </p>
               {error && <div className="callout callout-error" role="alert" style={{ marginTop: 0, marginBottom: 16 }}>{error}</div>}

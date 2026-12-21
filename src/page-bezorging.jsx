@@ -50,9 +50,9 @@ function PageBezorging() {
               <span className="f-card-eyebrow">Bedrijfsbezorging</span>
               <h3>Voor bedrijven in Etten-Leur.</h3>
               <p>
-                Van maandag t/m zaterdag fietsen we lunch, vergaderpakketten en hapjes naar jullie
-                kantoor. Rond 12:00 staan we voor de deur, precies op tijd voor de lunchpauze. Hoe laat
-                precies hangt af van de route, want we brengen meer bedrijven een lekkere lunch.
+                Van maandag t/m zaterdag bezorgen we lunch, vergaderpakketten en hapjes bij jullie
+                op kantoor. We komen rond 12:00, op tijd voor de lunchpauze. De exacte tijd hangt af
+                van de route, want we brengen meer bedrijven een lekkere lunch.
               </p>
               <p>
                 Pas om half elf door dat de vergadering uitloopt? Geen probleem: voor bezorging op
@@ -74,7 +74,7 @@ function PageBezorging() {
               <h3>Zelf afhalen.</h3>
               <p>
                 Bezorgen doen we alleen bij bedrijven. Ben je particulier? Dan maken we je bestelling
-                met liefde klaar en haal je hem zelf op bij ons in het café, {B.address} in Etten-Leur.
+                met liefde klaar en haal je hem zelf op bij Lunchcafé Zus &amp; Zo.
               </p>
               <p>
                 Liever even overleggen, bijvoorbeeld voor een borrel of feestje? Bel
