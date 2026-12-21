@@ -8,8 +8,13 @@ const { useState: useStateO, useEffect: useEffectO } = React;
 
 const ORDER_EMPTY = {
   company: "", name: "", email: "", phone: "", date: "", time: "",
-  delivery: true, address: "", guests: "", items: "", website: "",
+  address: "", guests: "", items: "", website: "",
 };
+
+// Bezorgen: rond 12:00, op de dag zelf bestellen kan tot 11:00, niet op zondag.
+// De Edge Function controleert hetzelfde.
+const ORDER_SAME_DAY_UNTIL = "11:00";
+const ORDER_DELIVERY_TIME = "rond 12:00";
 
 const ORDER_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const orderPhoneOk = (v) => {
@@ -17,7 +22,8 @@ const orderPhoneOk = (v) => {
   return digits.length >= 9 && digits.length <= 15 && /^[\d\s+()\-./]+$/.test(v.trim());
 };
 
-function OrderModal({ open, onClose }) {
+// mode "bezorgen": bedrijven, altijd bezorgd. mode "afhalen": particulieren, altijd afhalen.
+function OrderModal({ open, onClose, mode }) {
   const B = window.BRAND;
   const api = window.ReserveApi;
   const [f, setF] = useStateO(ORDER_EMPTY);
@@ -40,18 +46,30 @@ function OrderModal({ open, onClose }) {
 
   if (!open) return null;
 
-  const today = api.localDate(new Date());
+  const delivery = mode !== "afhalen";
+
+  const now = new Date();
+  const today = api.localDate(now);
+  const nowHHMM = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  const PHONE = window.BRAND.phone;
+  // Meteen tonen (niet pas na versturen): dit wil je weten zodra je de datum kiest.
+  const deliveryDateMsg = !delivery || !f.date || f.date < today ? ""
+    : api.isoDow(f.date) === 7 ? "Op zondag bezorgen we niet. Kies een andere dag."
+    : f.date === today && nowHHMM >= ORDER_SAME_DAY_UNTIL
+      ? `Voor vandaag bezorgen kon tot ${ORDER_SAME_DAY_UNTIL}. Kies een andere dag, of bel ons op ${PHONE}.`
+      : "";
   const upd = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const errors = {
+    company: delivery && !f.company.trim() ? "Vul de naam van het bedrijf in." : "",
     name: !f.name.trim() ? "Vul je naam in." : "",
     email: !ORDER_EMAIL_RE.test(f.email.trim()) ? "Vul een geldig e-mailadres in." : "",
     phone: !orderPhoneOk(f.phone) ? "Vul een geldig telefoonnummer in." : "",
-    date: !f.date || f.date < today ? "Kies een datum." : "",
-    address: f.delivery && !f.address.trim() ? "Vul het afleveradres in." : "",
+    date: !f.date || f.date < today ? "Kies een datum." : deliveryDateMsg,
+    address: delivery && !f.address.trim() ? "Vul het afleveradres in." : "",
     items: !f.items.trim() ? "Laat weten wat je wilt bestellen." : "",
   };
-  const shown = touched ? errors : {};
+  const shown = touched ? errors : (deliveryDateMsg ? { date: deliveryDateMsg } : {});
   const valid = !Object.values(errors).some(Boolean);
   const err = (k) => shown[k] ? <p className="field-error" id={`o-${k}-err`}>{shown[k]}</p> : null;
   const inv = (k) => ({ "aria-invalid": !!shown[k], "aria-describedby": shown[k] ? `o-${k}-err` : undefined });
@@ -63,7 +81,7 @@ function OrderModal({ open, onClose }) {
     setError("");
     const r = await api.call("order", {
       company: f.company.trim(), name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(),
-      date: f.date, time: f.time.trim(), delivery: f.delivery, address: f.delivery ? f.address.trim() : "",
+      date: f.date, time: delivery ? "" : f.time.trim(), delivery, address: delivery ? f.address.trim() : "",
       guests: f.guests ? Number(f.guests) : null, items: f.items.trim(), website: f.website,
     });
     setSending(false);
@@ -78,7 +96,7 @@ function OrderModal({ open, onClose }) {
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="order-title">
         <div className="modal-head">
           <div className="modal-head-row">
-            <h2 id="order-title" className="modal-title">{done ? "Bedankt!" : "Bestellen"}</h2>
+            <h2 id="order-title" className="modal-title">{done ? "Bedankt!" : delivery ? "Bestellen voor bedrijven" : "Bestellen om af te halen"}</h2>
             <button className="modal-close" onClick={onClose} aria-label="Sluiten"><IconClose /></button>
           </div>
         </div>
@@ -101,15 +119,20 @@ function OrderModal({ open, onClose }) {
           ) : (
             <React.Fragment>
               <p className="sub">
-                Vul in wat je wilt bestellen. Wij nemen contact met je op om de bestelling te bevestigen.
-                Kijk voor de mogelijkheden op de kaart hieronder op de pagina.
+                {delivery
+                  ? `We bezorgen bij bedrijven in Etten-Leur, maandag t/m zaterdag ${ORDER_DELIVERY_TIME}, afhankelijk van de route. Vanaf € 35,- gratis. Voor dezelfde dag bestellen kan tot ${ORDER_SAME_DAY_UNTIL}.`
+                  : `Je haalt je bestelling op bij het café, ${B.address} in Etten-Leur. Bezorgen doen we alleen bij bedrijven.`}
+                {" "}Kijk voor de mogelijkheden op de kaart op deze pagina. We nemen contact met je op om de bestelling te bevestigen.
               </p>
               {error && <div className="callout callout-error" role="alert" style={{ marginTop: 0, marginBottom: 16 }}>{error}</div>}
 
-              <div className="field">
-                <label className="field-label" htmlFor="o-company">Bedrijf (niet verplicht)</label>
-                <input id="o-company" className="text-input" value={f.company} onChange={upd("company")} autoComplete="organization" maxLength={100} />
-              </div>
+              {delivery && (
+                <div className="field">
+                  <label className="field-label" htmlFor="o-company">Bedrijf</label>
+                  <input id="o-company" className="text-input" value={f.company} onChange={upd("company")} autoComplete="organization" maxLength={100} {...inv("company")} />
+                  {err("company")}
+                </div>
+              )}
               <div className="field-row">
                 <div className="field">
                   <label className="field-label" htmlFor="o-name">Naam</label>
@@ -130,28 +153,18 @@ function OrderModal({ open, onClose }) {
 
               <div className="field-row">
                 <div className="field">
-                  <label className="field-label" htmlFor="o-date">Datum</label>
+                  <label className="field-label" htmlFor="o-date">{delivery ? "Bezorgdatum" : "Afhaaldatum"}</label>
                   <input id="o-date" className="date-input" type="date" min={today} value={f.date} onChange={upd("date")} {...inv("date")} />
                   {err("date")}
                 </div>
-                <div className="field">
-                  <label className="field-label" htmlFor="o-time">Tijd (niet verplicht)</label>
-                  <input id="o-time" className="text-input" value={f.time} onChange={upd("time")} maxLength={40} placeholder="Bijv. 12:00" />
-                </div>
+                {!delivery && (
+                  <div className="field">
+                    <label className="field-label" htmlFor="o-time">Afhaaltijd (niet verplicht)</label>
+                    <input id="o-time" className="text-input" value={f.time} onChange={upd("time")} maxLength={40} placeholder="Bijv. 12:00" />
+                  </div>
+                )}
               </div>
-
-              <div className="field">
-                <span className="field-label" id="o-how">Bezorgen of afhalen</span>
-                <div className="option-grid" role="radiogroup" aria-labelledby="o-how">
-                  {[[true, "Bezorgen"], [false, "Afhalen"]].map(([v, l]) => (
-                    <button key={l} type="button" role="radio" aria-checked={f.delivery === v}
-                      className={"party-btn option-btn" + (f.delivery === v ? " selected" : "")}
-                      onClick={() => setF({ ...f, delivery: v })}>{l}</button>
-                  ))}
-                </div>
-                <p className="sub" style={{ margin: "8px 0 0" }}>Bezorgen alleen in Etten-Leur, vanaf € 35,- gratis.</p>
-              </div>
-              {f.delivery && (
+              {delivery && (
                 <div className="field">
                   <label className="field-label" htmlFor="o-address">Afleveradres</label>
                   <textarea id="o-address" className="textarea-input" rows="2" maxLength={300} value={f.address} onChange={upd("address")} autoComplete="street-address" placeholder="Straat, huisnummer, plaats" {...inv("address")} />
@@ -166,7 +179,9 @@ function OrderModal({ open, onClose }) {
               <div className="field">
                 <label className="field-label" htmlFor="o-items">Bestelling</label>
                 <textarea id="o-items" className="textarea-input" rows="5" maxLength={3000} value={f.items} onChange={upd("items")}
-                  placeholder="Bijv. 12 belegde broodjes, 1 vergaderpakket, 2 kannen verse jus. Dieetwensen of allergieën ook graag hier." {...inv("items")} />
+                  placeholder={delivery
+                    ? "Bijv. 12 belegde broodjes, 1 vergaderpakket, 2 kannen verse jus. Dieetwensen of allergieën ook graag hier."
+                    : "Bijv. 2 broodjes gezond, 1 salade geitenkaas. Dieetwensen of allergieën ook graag hier."} {...inv("items")} />
                 {err("items")}
               </div>
 
