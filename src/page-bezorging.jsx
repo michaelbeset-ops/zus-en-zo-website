@@ -11,6 +11,9 @@ function scrollToId(id) {
 function PageBezorging() {
   const B = window.BRAND;
   const orderMail = `mailto:${B.emailOrder}?subject=Bestelling`;
+  const [orderOpen, setOrderOpen] = React.useState(false);
+  const closeOrder = React.useCallback(() => setOrderOpen(false), []);
+  const openOrder = (e) => { e.preventDefault(); setOrderOpen(true); };
   return (
     <main className="menu-page">
       <window.PageHero
@@ -25,7 +28,7 @@ function PageBezorging() {
         lede="Voor bedrijven in Etten-Leur bezorgen we lunch, vergaderpakketten en hapjes."
       >
         <div className="page-hero-cta-row">
-          <a className="nav-cta" href={orderMail} style={{ padding: "14px 22px", fontSize: 14 }}>
+          <a className="nav-cta" href={orderMail} onClick={openOrder} style={{ padding: "14px 22px", fontSize: 14 }}>
             Bestellen <IconArrow />
           </a>
         </div>
@@ -51,7 +54,7 @@ function PageBezorging() {
                 <li>Vergaderpakketten met soep, fruit en broodjes</li>
                 <li>Vanaf € 35,- bezorgen we gratis</li>
               </ul>
-              <a className="read-link" href={orderMail}
+              <a className="read-link" href={orderMail} onClick={openOrder}
                  style={{ marginTop: 8, color: "var(--paper)", borderColor: "rgba(255,255,255,0.4)" }}>
                 Bestellen <IconArrow />
               </a>
@@ -101,6 +104,7 @@ function PageBezorging() {
           </p>
         </div>
       </section>
+      <window.OrderModal open={orderOpen} onClose={closeOrder} />
     </main>
   );
 }

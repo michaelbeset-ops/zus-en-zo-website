@@ -12,6 +12,7 @@
 --   opening_hours      openingstijden per weekdag (beheer, ook op de site)
 --   blocked_slots      sluitingen: hele dag of een reeks tijden (beheer)
 --   extra_open_days    extra open dagen, zoals zondagen in december (beheer)
+--   orders             bestellingen van bedrijven (bestelformulier, per mail)
 --   settings           capaciteit, termijnen, meldingen (beheer)
 --   subscribers        mailinglijst, alleen met toestemming
 --   staff              wie in het beheer mag
@@ -204,6 +205,25 @@ begin
 end $$;
 -- Elke reservering is meteen bevestigd (er is geen stap 'te bevestigen' meer).
 update public.settings set auto_confirm = true where id = 1 and not auto_confirm;
+
+-- Bestellingen van bedrijven (bestelformulier op de bezorgpagina). Alleen via
+-- de Edge Function; het café krijgt ze per mail. Bewaard tot 6 maanden na de
+-- gewenste datum (privacybeleid), daarna opgeruimd.
+create table if not exists public.orders (
+  id          uuid primary key default gen_random_uuid(),
+  created_at  timestamptz not null default now(),
+  company     text check (company is null or char_length(company) <= 100),
+  name        text not null check (char_length(name) between 1 and 100),
+  email       text not null check (char_length(email) between 3 and 254),
+  phone       text not null check (char_length(phone) between 6 and 40),
+  date        date not null,
+  time        text check (time is null or char_length(time) <= 40),
+  delivery    boolean not null default true,
+  address     text check (address is null or char_length(address) <= 300),
+  guests      integer check (guests is null or guests between 1 and 1000),
+  items       text not null check (char_length(items) between 1 and 3000)
+);
+create index if not exists orders_email_created_idx on public.orders (lower(email), created_at);
 
 create table if not exists public.subscribers (
   email           text primary key check (email = lower(email) and email ~ '^[^\s@]+@[^\s@]+\.[^\s@]+$'),
@@ -806,6 +826,59 @@ as $$
   );
 $$;
 
+-- ─── Bestelling door een bedrijf (alleen via de Edge Function) ───────────────
+-- Foutcodes: P0003 ongeldige invoer, P0007 te veel aanvragen
+create or replace function public.create_order(
+  p_company  text,
+  p_name     text,
+  p_email    text,
+  p_phone    text,
+  p_date     date,
+  p_time     text,
+  p_delivery boolean,
+  p_address  text,
+  p_guests   integer,
+  p_items    text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  recent integer;
+  new_id uuid;
+begin
+  p_email := lower(btrim(coalesce(p_email, '')));
+  if btrim(coalesce(p_name, '')) = '' or btrim(coalesce(p_phone, '')) = '' or btrim(coalesce(p_items, '')) = '' then
+    raise exception 'Naam, telefoon en bestelling zijn verplicht' using errcode = 'P0003';
+  end if;
+  if p_email !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then
+    raise exception 'Ongeldig e-mailadres' using errcode = 'P0003';
+  end if;
+  if p_date is null or p_date < (public.nl_now())::date or p_date > (public.nl_now())::date + 365 then
+    raise exception 'Ongeldige datum' using errcode = 'P0003';
+  end if;
+  if coalesce(p_delivery, true) and btrim(coalesce(p_address, '')) = '' then
+    raise exception 'Afleveradres is verplicht bij bezorgen' using errcode = 'P0003';
+  end if;
+  -- Rem op misbruik: maximaal 3 bestellingen per e-mailadres per uur.
+  select count(*) into recent from public.orders o
+   where lower(o.email) = p_email and o.created_at > now() - interval '1 hour';
+  if recent >= 3 then
+    raise exception 'Te veel aanvragen' using errcode = 'P0007';
+  end if;
+  insert into public.orders (company, name, email, phone, date, time, delivery, address, guests, items)
+  values (nullif(left(btrim(coalesce(p_company, '')), 100), ''), left(btrim(p_name), 100), p_email,
+          left(btrim(p_phone), 40), p_date, nullif(left(btrim(coalesce(p_time, '')), 40), ''),
+          coalesce(p_delivery, true),
+          case when coalesce(p_delivery, true) then left(btrim(p_address), 300) end,
+          p_guests, left(btrim(p_items), 3000))
+  returning id into new_id;
+  return new_id;
+end;
+$$;
+
 -- ─── Opruimen (privacybeleid: tot 6 maanden na bezoek) ────────────────────────
 create or replace function public.purge_old_reservations()
 returns integer
@@ -819,6 +892,8 @@ as $$
     delete from public.blocked_slots where date < current_date - interval '1 month' returning 1
   ), x as (
     delete from public.extra_open_days where date < current_date - interval '1 month' returning 1
+  ), o as (
+    delete from public.orders where date < current_date - interval '6 months' returning 1
   )
   select (select count(*) from d)::integer;
 $$;
@@ -830,6 +905,7 @@ alter table public.reservation_types enable row level security;
 alter table public.opening_hours     enable row level security;
 alter table public.blocked_slots     enable row level security;
 alter table public.extra_open_days   enable row level security;
+alter table public.orders            enable row level security;
 alter table public.settings          enable row level security;
 alter table public.subscribers       enable row level security;
 alter table public.staff             enable row level security;
@@ -866,11 +942,11 @@ create policy staff_read on public.staff
 -- tabellen. Eerst alles intrekken, dan alleen teruggeven wat nodig is.
 revoke all on public.reservations, public.reservation_types, public.opening_hours, public.blocked_slots,
               public.extra_open_days, public.settings, public.subscribers, public.staff, public.dining_tables, public.reservation_tables,
-              public.google_reviews
+              public.google_reviews, public.orders
   from anon, authenticated;
 grant all on public.reservations, public.reservation_types, public.opening_hours, public.blocked_slots,
              public.extra_open_days, public.settings, public.subscribers, public.staff, public.dining_tables, public.reservation_tables,
-             public.google_reviews
+             public.google_reviews, public.orders
   to service_role;
 grant select, insert, update, delete on public.dining_tables, public.reservation_tables to authenticated;
 grant select, update on public.reservations to authenticated;
@@ -895,6 +971,7 @@ grant execute on function public.confirm_reservation(uuid) to service_role;
 grant execute on function public.unsubscribe(uuid) to service_role;
 grant execute on function public.get_mail_settings() to service_role;
 grant execute on function public.purge_old_reservations() to service_role;
+grant execute on function public.create_order(text, text, text, text, date, text, boolean, text, integer, text) to service_role;
 
 -- Nieuwe functies in de toekomst niet automatisch openzetten.
 alter default privileges in schema public revoke execute on functions from public, anon, authenticated;

@@ -38,6 +38,7 @@ const SOURCES = [
   "src/page-home.jsx",
   "src/page-lunch.jsx",
   "src/page-hightea.jsx",
+  "src/order.jsx",
   "src/page-bezorging.jsx",
   "src/page-diner.jsx",
   "src/page-contact.jsx",

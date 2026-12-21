@@ -10,6 +10,7 @@
 //   cancel        bezoeker   annuleren via de link in de mail
 //   unsubscribe   bezoeker   afmelden voor nieuws via de link in de mail
 //   reviews       bezoeker   Google-score en reviews (12 uur bewaard)
+//   order         bezoeker   bestelling van een bedrijf, mail naar bestellen@ + bevestiging
 //   confirm       personeel  bevestigen, mail naar gast
 //   staff-cancel  personeel  annuleren door het café, mail naar gast (optioneel)
 //   staff-save    personeel  reservering invoeren of wijzigen, mail optioneel
@@ -22,6 +23,7 @@
 //                     welke als ze er allebei staan
 //   FROM_EMAIL        afzender, standaard reserveren@lunchcafezusenzo.nl
 //   SITE_URL          adres van de website
+//   ORDER_EMAIL       waar bestellingen heen gaan, standaard bestellen@lunchcafezusenzo.nl
 //   GOOGLE_PLACES_KEY Google Places API key voor de reviews (niet verplicht);
 //   GOOGLE_PLACE_ID   welk Google-bedrijfsprofiel (anders zelf gezocht)
 // Het adres voor meldingen aan het café staat in het beheer (Instellingen).
@@ -50,6 +52,7 @@ const CAFE = {
 }
 
 const FROM_EMAIL = env('FROM_EMAIL', 'reserveren@lunchcafezusenzo.nl')
+const ORDER_EMAIL = env('ORDER_EMAIL', 'bestellen@lunchcafezusenzo.nl')
 const FROM_NAME = CAFE.name
 
 // Per verzoek opgehaald uit de database (beheer, Instellingen en Openingstijden).
@@ -439,6 +442,95 @@ function mailGuestCancelledToCafe(ctx: MailContext, r: Res): Mail {
   }
 }
 
+// ─── Bestellingen van bedrijven ──────────────────────────────────────────────
+
+type Order = {
+  id: string; company: string; name: string; email: string; phone: string; date: string
+  time: string; delivery: boolean; address: string; guests: number | null; items: string
+}
+
+function orderRows(o: Order): string {
+  return (o.company ? row('Bedrijf', escape(o.company)) : '') +
+    row('Datum', escape(formatDutchDate(o.date))) +
+    (o.time ? row('Tijd', escape(o.time)) : '') +
+    row(o.delivery ? 'Bezorgen op' : 'Afhalen', o.delivery ? nl2br(o.address) : 'Ophalen bij het café') +
+    (o.guests ? row('Personen', String(o.guests)) : '') +
+    row('Bestelling', nl2br(o.items), true)
+}
+
+function orderText(o: Order): string[] {
+  return [
+    o.company ? `Bedrijf:         ${o.company}` : null,
+    `Datum:           ${formatDutchDate(o.date)}`,
+    o.time ? `Tijd:            ${o.time}` : null,
+    o.delivery ? `Bezorgen op:     ${o.address}` : 'Afhalen:         ophalen bij het café',
+    o.guests ? `Personen:        ${o.guests}` : null,
+    '',
+    'Bestelling:',
+    o.items,
+  ].filter((l): l is string => l !== null)
+}
+
+function mailOrderToCafe(ctx: MailContext, o: Order): Mail {
+  const phoneDigits = o.phone.replace(/[^\d+]/g, '')
+  const who = o.company ? `${o.company} (${o.name})` : o.name
+  return {
+    subject: `Nieuwe bestelling: ${who}, ${shortDate(o.date)}${o.time ? ' ' + o.time : ''}, ${o.delivery ? 'bezorgen' : 'afhalen'}`,
+    html: wrapper(ctx,
+      `${who} wil bestellen voor ${shortDate(o.date)}.`,
+      `
+      ${heading('Nieuwe bestelling', 'Via het bestelformulier op de website. De klant heeft een ontvangstbevestiging gekregen; jullie bevestigen de bestelling zelf.')}
+      ${table(
+        row('Naam', escape(o.name)) +
+        row('Telefoon', `<a href="tel:${escape(phoneDigits)}" style="color:${C.accent};text-decoration:none;">${escape(o.phone)}</a>`) +
+        row('E-mail', `<a href="mailto:${escape(o.email)}" style="color:${C.accent};text-decoration:none;">${escape(o.email)}</a>`) +
+        orderRows(o),
+      )}
+      ${para('Antwoord je op deze mail, dan gaat je antwoord rechtstreeks naar de klant.')}`,
+      'Automatisch verstuurd door het bestelformulier van de website.',
+    ),
+    text: [
+      'Nieuwe bestelling via de website',
+      '',
+      `Naam:            ${o.name}`,
+      `Telefoon:        ${o.phone}`,
+      `E-mail:          ${o.email}`,
+      ...orderText(o),
+      '',
+      'Antwoord op deze mail om de klant te bereiken.',
+    ].join('\n'),
+  }
+}
+
+function mailOrderReceived(ctx: MailContext, o: Order): Mail {
+  return {
+    subject: `Bestelling ontvangen voor ${formatDutchDate(o.date).toLowerCase()}`,
+    html: wrapper(ctx,
+      `We hebben je bestelling voor ${formatDutchDate(o.date).toLowerCase()} ontvangen.`,
+      `
+      ${heading('We hebben je bestelling', `Hoi ${escape(o.name)}, dank je wel! Hieronder staat wat je hebt doorgegeven.`)}
+      ${table(orderRows(o))}
+      ${para(`We kijken ernaar en nemen zo snel mogelijk contact met je op om de bestelling te bevestigen. Wil je iets wijzigen,
+        antwoord dan op deze mail of bel ons op ${link(CAFE.phoneHref, escape(CAFE.phone))}.`)}
+      ${signOff()}`,
+      'Je krijgt deze mail omdat je via onze website een bestelling hebt doorgegeven. Antwoorden op deze mail komen bij ons terecht.',
+    ),
+    text: [
+      `Hoi ${o.name},`,
+      '',
+      'Dank je wel! We hebben je bestelling ontvangen en nemen zo snel mogelijk contact met je op om hem te bevestigen.',
+      '',
+      ...orderText(o),
+      '',
+      `Iets wijzigen? Antwoord op deze mail of bel ${CAFE.phone}.`,
+      '',
+      'Groet,',
+      CAFE.name,
+      `${CAFE.street}, ${CAFE.city}`,
+    ].join('\n'),
+  }
+}
+
 // ─── Mail versturen (Resend, of Brevo als dat is ingesteld) ───────────────────
 
 type Addr = { email: string; name?: string }
@@ -634,6 +726,43 @@ async function handle(req: Request): Promise<Response> {
       sendMail(cafeAddr(ctx), { email: r.email, name: r.name }, mailNewToCafe(ctx, r, confirmed, !!token), 'new'),
     ])
     return json({ ok: true, id: created.id, status: created.status, mailed: toGuest })
+  }
+
+  if (action === 'order') {
+    if (str(body.website)) return json({ ok: true, mailed: false }) // honeypot
+    const delivery = body.delivery !== false
+    const guests = Math.floor(Number(body.guests)) || null
+    const input = {
+      p_company: str(body.company, 100) || null,
+      p_name: str(body.name, 100),
+      p_email: str(body.email, 254),
+      p_phone: str(body.phone, 40),
+      p_date: str(body.date, 10),
+      p_time: str(body.time, 40) || null,
+      p_delivery: delivery,
+      p_address: delivery ? str(body.address, 300) : null,
+      p_guests: guests,
+      p_items: str(body.items, 3000),
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.p_date) || !isEmail(input.p_email)) return json({ ok: false, code: 'ongeldig' }, 400)
+
+    const { data: orderId, error } = await rpc<string>('create_order', input)
+    if (error || !orderId) return dbFail(error ?? {})
+
+    const ctx = await mailContext()
+    const o: Order = {
+      id: String(orderId), company: input.p_company ?? '', name: input.p_name, email: input.p_email.toLowerCase(),
+      phone: input.p_phone, date: input.p_date, time: input.p_time ?? '', delivery,
+      address: input.p_address ?? '', guests, items: input.p_items,
+    }
+    const orderAddr = { email: ORDER_EMAIL, name: CAFE.name }
+    const [toCafe, toCustomer] = await Promise.all([
+      sendMail(orderAddr, { email: o.email, name: o.name }, mailOrderToCafe(ctx, o), 'order'),
+      sendMail({ email: o.email, name: o.name }, orderAddr, mailOrderReceived(ctx, o), 'order-received'),
+    ])
+    // Kwam de mail niet bij het café aan, dan moet de klant het weten: de bestelling staat alleen in de database.
+    if (!toCafe) return json({ ok: false, code: 'mail_mislukt' }, 502)
+    return json({ ok: true, mailed: toCustomer })
   }
 
   if (action === 'cancel-info') {
