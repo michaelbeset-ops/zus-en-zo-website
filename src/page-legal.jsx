@@ -373,8 +373,9 @@ function PagePrivacybeleid() {
               en de inhoud van je bericht.
             </li>
             <li>
-              <strong>Bij een bestelling om af te halen:</strong> je naam, telefoonnummer,
-              je bestelling en het tijdstip waarop je komt halen.
+              <strong>Bij een bestelling:</strong> je naam, telefoonnummer, e-mailadres,
+              eventueel je bedrijfsnaam, je bestelling, de datum en het tijdstip, en bij
+              bezorgen het afleveradres.
             </li>
             <li>
               <strong>Voor onze nieuwsbrief:</strong> je naam en e-mailadres, alleen als je
@@ -452,6 +453,10 @@ function PagePrivacybeleid() {
             <div className="legal-row">
               <div>Reserverings­gegevens</div>
               <div>Tot 6 maanden na bezoek, voor service en eventuele vragen.</div>
+            </div>
+            <div className="legal-row">
+              <div>Bestellingen</div>
+              <div>Tot 6 maanden na de besteldatum.</div>
             </div>
             <div className="legal-row">
               <div>Nieuwsbrief (naam en e-mail)</div>

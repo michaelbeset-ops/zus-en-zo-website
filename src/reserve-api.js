@@ -231,6 +231,7 @@
       case "ongeldig_email": return "Vul een geldig e-mailadres in.";
       case "wachtwoord_kort": return "Kies een wachtwoord van minstens 8 tekens.";
       case "jezelf": return "Je kunt jezelf niet verwijderen.";
+      case "mail_mislukt": return `Je bestelling kon niet worden verstuurd. Mail haar naar ${(window.BRAND && window.BRAND.emailOrder) || "bestellen@lunchcafezusenzo.nl"} of bel ons op ${PHONE}.`;
       case "netwerk": return "Geen verbinding. Controleer je internet en probeer het opnieuw.";
       case "niet_ingesteld": return `Online reserveren is nog niet beschikbaar. Bel ons op ${PHONE}, dan zetten we je erin.`;
       default: return `Er ging iets mis. Probeer het opnieuw of bel ons op ${PHONE}.`;
