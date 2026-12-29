@@ -5,6 +5,7 @@
 //   lactosevrije en glutenvrije kaart (foto's van de kaarten in het café).
 // Nieuwe kaart? Pas alleen dit bestand aan.
 // veg: true = vegetarisch (groene V op de kaart).
+// breads: broodkeuzes in het bestelformulier; noBread: true = geen broodkeuze (wrap).
 // =============================================================
 
 const LUNCHKAART = [
@@ -141,6 +142,7 @@ const BEZORGKAART = [
   {
     title: "Belegde broodjes",
     intro: "Wit of bruin stokbrood, waldkorn of een focaccia. Belegd met dagverse rauwkost.",
+    breads: ["Wit stokbrood", "Bruin stokbrood", "Waldkorn", "Focaccia"],
     items: [
       { name: "Carpaccio", desc: "met zontomaat, pittenmelange, Parmezaanse kaas, rucola, truffelkroepoek en truffelmayonaise", price: "11,50" },
       { name: "Oosterse carpaccio", desc: "met kimchimayonaise, wasabi crunch, bosui, sesamzaad en wasabikroepoek", price: "11,95" },
@@ -166,6 +168,7 @@ const BEZORGKAART = [
   {
     title: "Sandwiches (3-laags)",
     intro: "Wit of bruin sandwichbrood. Belegd met dagverse rauwkost.",
+    breads: ["Wit sandwichbrood", "Bruin sandwichbrood"],
     items: [
       { name: "Sandwich Zus", desc: "met kip, spek, ei en remouladesaus", price: "12,25" },
       { name: "Sandwich Zo", desc: "met kip, gerookte zalm, ei, cocktailsaus en remouladesaus", price: "13,75" },
@@ -176,8 +179,9 @@ const BEZORGKAART = [
   {
     title: "Warme lunch specialiteiten",
     intro: "Wit of bruin stokbrood of een meergranenbol.",
+    breads: ["Wit stokbrood", "Bruin stokbrood", "Meergranenbol"],
     items: [
-      { name: "Wrap crispy chicken", desc: "met krokante kip, paprika en kimchimayonaise", price: "10,50" },
+      { name: "Wrap crispy chicken", noBread: true, desc: "met krokante kip, paprika en kimchimayonaise", price: "10,50" },
       { name: "Hete kip", desc: "met pittige kip volgens Zus & Zo recept, maïs, tomatensalsa en cocktailsaus", price: "12,95" },
     ],
   },

@@ -24,6 +24,162 @@ const orderPhoneOk = (v) => {
   return digits.length >= 9 && digits.length <= 15 && /^[\d\s+()\-./]+$/.test(v.trim());
 };
 
+
+// ---------- Menukaart om aan te klikken ----------
+// Gebruikt de bezorgkaart en vergaderpakketten uit menus.jsx. Broodkeuze komt
+// uit `breads` van de sectie; "(met X + €1,95)" wordt een vinkje, "(oosterse
+// variant €13,95)" een keuze.
+const orderPrice = (p) => Number(String(p || "0").replace(",", ".")) || 0;
+const orderEuro = (n) => "€ " + n.toFixed(2).replace(".", ",");
+
+function orderOptions(section, item) {
+  const breads = !item.noBread && section.breads ? section.breads : null;
+  let addon = null, variant = null;
+  const m1 = /^\(met (.+?) \+ €([\d,]+)\)$/.exec(item.extra || "");
+  const m2 = /^\((.+?) variant €([\d,]+)\)$/.exec(item.extra || "");
+  if (m1) addon = { label: "met " + m1[1], price: orderPrice(m1[2]) };
+  if (m2) variant = { label: m2[1] + " variant", price: orderPrice(m2[2]) };
+  return { breads, addon, variant, any: !!(breads || addon || variant) };
+}
+
+function orderMenu() {
+  return [
+    ...(window.BEZORGKAART || []),
+    ...(window.VERGADERPAKKETTEN || []),
+  ].map((sec, si) => ({
+    ...sec,
+    items: sec.items.map((it, ii) => ({ ...it, key: si + "-" + ii, opts: orderOptions(sec, it) })),
+  }));
+}
+
+function orderLineName(l) {
+  const extras = [l.bread && l.bread.toLowerCase(), l.variant && l.variant, l.addon && l.addon].filter(Boolean);
+  return l.name + (extras.length ? " (" + extras.join(", ") + ")" : "");
+}
+
+function OrderMenuPicker({ cart, setCart }) {
+  const menu = React.useMemo(orderMenu, []);
+  const [openSec, setOpenSec] = useStateO(0);
+  const [openItem, setOpenItem] = useStateO(null);
+  const [choice, setChoice] = useStateO({ bread: "", addon: false, variant: false, qty: 1 });
+
+  const add = (sec, it, c) => {
+    const o = it.opts;
+    const unit = (c.variant && o.variant ? o.variant.price : orderPrice(it.price)) + (c.addon && o.addon ? o.addon.price : 0);
+    const line = {
+      name: (sec.title.indexOf("Salades") === 0 ? "Salade " : "") + it.name,
+      bread: o.breads ? c.bread : "",
+      addon: c.addon && o.addon ? o.addon.label : "",
+      variant: c.variant && o.variant ? o.variant.label : "",
+      unit,
+    };
+    line.id = [it.key, line.bread, line.addon, line.variant].join("|");
+    setCart((prev) => {
+      const i = prev.findIndex((x) => x.id === line.id);
+      if (i === -1) return [...prev, { ...line, qty: c.qty }];
+      return prev.map((x, j) => (j === i ? { ...x, qty: x.qty + c.qty } : x));
+    });
+    setOpenItem(null);
+  };
+
+  const clickItem = (sec, it) => {
+    if (!it.opts.any) { add(sec, it, { qty: 1 }); return; }
+    setChoice({ bread: it.opts.breads ? it.opts.breads[0] : "", addon: false, variant: false, qty: 1 });
+    setOpenItem(openItem === it.key ? null : it.key);
+  };
+
+  return (
+    <div className="om">
+      {menu.map((sec, si) => (
+        <div key={si} className={"om-sec" + (openSec === si ? " open" : "")}>
+          <button type="button" className="om-sec-head" aria-expanded={openSec === si}
+            onClick={() => setOpenSec(openSec === si ? -1 : si)}>
+            <span>{sec.title}</span><span className="om-chev" aria-hidden="true">{openSec === si ? "−" : "+"}</span>
+          </button>
+          {openSec === si && (
+            <div className="om-items">
+              {sec.intro && <p className="om-intro">{sec.intro}</p>}
+              {sec.items.map((it) => (
+                <div key={it.key} className={"om-item" + (openItem === it.key ? " open" : "")}>
+                  <button type="button" className="om-row" onClick={() => clickItem(sec, it)}
+                    aria-expanded={it.opts.any ? openItem === it.key : undefined}>
+                    <span className="om-name">{it.name}{it.desc && <small>{it.desc}</small>}</span>
+                    <span className="om-price">{orderEuro(orderPrice(it.price))}</span>
+                    <span className="om-add" aria-hidden="true">+</span>
+                  </button>
+                  {openItem === it.key && (
+                    <div className="om-opts">
+                      {it.opts.breads && (
+                        <div className="om-chips" role="radiogroup" aria-label="Brood">
+                          {it.opts.breads.map((b) => (
+                            <button key={b} type="button" role="radio" aria-checked={choice.bread === b}
+                              className={"om-chip" + (choice.bread === b ? " selected" : "")}
+                              onClick={() => setChoice({ ...choice, bread: b })}>{b}</button>
+                          ))}
+                        </div>
+                      )}
+                      {it.opts.variant && (
+                        <label className="om-check">
+                          <input type="checkbox" checked={choice.variant} onChange={(e) => setChoice({ ...choice, variant: e.target.checked })} />
+                          {it.opts.variant.label} ({orderEuro(it.opts.variant.price)})
+                        </label>
+                      )}
+                      {it.opts.addon && (
+                        <label className="om-check">
+                          <input type="checkbox" checked={choice.addon} onChange={(e) => setChoice({ ...choice, addon: e.target.checked })} />
+                          {it.opts.addon.label} (+ {orderEuro(it.opts.addon.price)})
+                        </label>
+                      )}
+                      <div className="om-opts-foot">
+                        <div className="om-qty">
+                          <button type="button" aria-label="Minder" onClick={() => setChoice({ ...choice, qty: Math.max(1, choice.qty - 1) })}>−</button>
+                          <span aria-live="polite">{choice.qty}</span>
+                          <button type="button" aria-label="Meer" onClick={() => setChoice({ ...choice, qty: Math.min(500, choice.qty + 1) })}>+</button>
+                        </div>
+                        <button type="button" className="btn btn-primary om-confirm" onClick={() => add(sec, it, choice)}>Toevoegen</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function OrderCart({ cart, setCart }) {
+  if (!cart.length) return null;
+  const total = cart.reduce((n, l) => n + l.unit * l.qty, 0);
+  const change = (id, d) => setCart((prev) => prev.map((l) => (l.id === id ? { ...l, qty: l.qty + d } : l)).filter((l) => l.qty > 0));
+  return (
+    <div className="om-cart">
+      <span className="field-label">Je bestelling</span>
+      {cart.map((l) => (
+        <div key={l.id} className="om-line">
+          <div className="om-qty small">
+            <button type="button" aria-label={"Minder " + l.name} onClick={() => change(l.id, -1)}>−</button>
+            <span>{l.qty}</span>
+            <button type="button" aria-label={"Meer " + l.name} onClick={() => change(l.id, 1)}>+</button>
+          </div>
+          <span className="om-line-name">{orderLineName(l)}</span>
+          <span className="om-price">{orderEuro(l.unit * l.qty)}</span>
+        </div>
+      ))}
+      <div className="om-total"><span>Totaal (indicatie)</span><span>{orderEuro(total)}</span></div>
+    </div>
+  );
+}
+
+function orderCartText(cart) {
+  if (!cart.length) return "";
+  const total = cart.reduce((n, l) => n + l.unit * l.qty, 0);
+  return cart.map((l) => `${l.qty}x ${orderLineName(l)}  ${orderEuro(l.unit * l.qty)}`).join("\n") +
+    `\nTotaal (indicatie): ${orderEuro(total)}`;
+}
+
 // mode "bezorgen": bedrijven, altijd bezorgd. mode "afhalen": particulieren, altijd afhalen.
 function OrderModal({ open, onClose, mode }) {
   const B = window.BRAND;
@@ -33,9 +189,10 @@ function OrderModal({ open, onClose, mode }) {
   const [sending, setSending] = useStateO(false);
   const [error, setError] = useStateO("");
   const [done, setDone] = useStateO(null); // { mailed }
+  const [cart, setCart] = useStateO([]);
 
   useEffectO(() => {
-    if (open) { setF(ORDER_EMPTY); setTouched(false); setSending(false); setError(""); setDone(null); }
+    if (open) { setF(ORDER_EMPTY); setTouched(false); setSending(false); setError(""); setDone(null); setCart([]); }
     document.body.classList.toggle("no-scroll", open);
   }, [open]);
 
@@ -62,6 +219,8 @@ function OrderModal({ open, onClose, mode }) {
       : "";
   const upd = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
+  const itemsText = [orderCartText(cart), f.items.trim() && (cart.length ? "Opmerkingen:\n" : "") + f.items.trim()]
+    .filter(Boolean).join("\n\n");
   const errors = {
     company: delivery && !f.company.trim() ? "Vul de naam van het bedrijf in." : "",
     name: !f.name.trim() ? "Vul je naam in." : "",
@@ -69,7 +228,8 @@ function OrderModal({ open, onClose, mode }) {
     phone: !orderPhoneOk(f.phone) ? "Vul een geldig telefoonnummer in." : "",
     date: !f.date || f.date < today ? "Kies een datum." : dateMsg,
     address: delivery && !f.address.trim() ? "Vul het afleveradres in." : "",
-    items: !f.items.trim() ? "Laat weten wat je wilt bestellen." : "",
+    items: !cart.length && !f.items.trim() ? "Kies iets van de kaart of schrijf op wat je wilt bestellen."
+      : itemsText.length > 3000 ? "Je bestelling is te lang voor het formulier. Mail of bel ons even." : "",
   };
   const shown = touched ? errors : (dateMsg ? { date: dateMsg } : {});
   const valid = !Object.values(errors).some(Boolean);
@@ -84,7 +244,7 @@ function OrderModal({ open, onClose, mode }) {
     const r = await api.call("order", {
       company: f.company.trim(), name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(),
       date: f.date, time: delivery ? "" : f.time.trim(), delivery, address: delivery ? f.address.trim() : "",
-      guests: f.guests ? Number(f.guests) : null, items: f.items.trim(), website: f.website,
+      guests: f.guests ? Number(f.guests) : null, items: itemsText, website: f.website,
     });
     setSending(false);
     if (r && r.ok) { setDone({ mailed: r.mailed !== false }); return; }
@@ -179,11 +339,15 @@ function OrderModal({ open, onClose, mode }) {
                 <input id="o-guests" className="text-input" type="number" min="1" max="1000" value={f.guests} onChange={upd("guests")} style={{ maxWidth: 160 }} />
               </div>
               <div className="field">
-                <label className="field-label" htmlFor="o-items">Bestelling</label>
-                <textarea id="o-items" className="textarea-input" rows="5" maxLength={3000} value={f.items} onChange={upd("items")}
-                  placeholder={delivery
-                    ? "Bijv. 12 belegde broodjes, 1 vergaderpakket, 2 kannen verse jus. Dieetwensen of allergieën ook graag hier."
-                    : "Bijv. 2 broodjes gezond, 1 salade geitenkaas. Dieetwensen of allergieën ook graag hier."} {...inv("items")} />
+                <span className="field-label">Kies van de kaart</span>
+                <p className="sub" style={{ margin: "0 0 10px" }}>Tik op een gerecht om het toe te voegen.</p>
+                <OrderMenuPicker cart={cart} setCart={setCart} />
+                <OrderCart cart={cart} setCart={setCart} />
+              </div>
+              <div className="field">
+                <label className="field-label" htmlFor="o-items">{cart.length ? "Opmerkingen (niet verplicht)" : "Opmerkingen of iets anders"}</label>
+                <textarea id="o-items" className="textarea-input" rows="3" maxLength={1500} value={f.items} onChange={upd("items")}
+                  placeholder="Dieetwensen, allergieën of iets wat niet op de kaart staat." {...inv("items")} />
                 {err("items")}
               </div>
 
