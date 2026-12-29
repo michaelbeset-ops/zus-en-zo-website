@@ -449,9 +449,10 @@ type Order = {
   time: string; delivery: boolean; address: string; guests: number | null; items: string
 }
 
-// Bezorgen: rond 12:00, op de dag zelf bestellen kan tot 11:00, niet op zondag.
+// Bezorgen: maandag t/m vrijdag rond 12:00. Op de dag zelf bestellen (bezorgen
+// en afhalen) kan online tot 11:00.
 const ORDER_SAME_DAY_UNTIL = '11:00'
-const ORDER_DELIVERY_TIME = 'Rond 12:00 (afhankelijk van de route)'
+const ORDER_DELIVERY_TIME = 'Rond 12.00 uur'
 
 // Datum en tijd nu in Nederland (de functie draait in UTC).
 function amsterdamNow(): { date: string; time: string } {
@@ -761,10 +762,11 @@ async function handle(req: Request): Promise<Response> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.p_date) || !isEmail(input.p_email)) return json({ ok: false, code: 'ongeldig' }, 400)
     if (delivery) {
       if (!input.p_company) return json({ ok: false, code: 'ongeldig' }, 400) // bezorgen alleen voor bedrijven
-      const now = amsterdamNow()
-      if (new Date(input.p_date + 'T12:00:00Z').getUTCDay() === 0) return json({ ok: false, code: 'bezorgen_zondag' }, 400)
-      if (input.p_date === now.date && now.time >= ORDER_SAME_DAY_UNTIL) return json({ ok: false, code: 'bezorgen_te_laat' }, 400)
+      const dow = new Date(input.p_date + 'T12:00:00Z').getUTCDay()
+      if (dow === 0 || dow === 6) return json({ ok: false, code: 'bezorgen_weekend' }, 400)
     }
+    const now = amsterdamNow()
+    if (input.p_date === now.date && now.time >= ORDER_SAME_DAY_UNTIL) return json({ ok: false, code: 'vandaag_te_laat' }, 400)
 
     const { data: orderId, error } = await rpc<string>('create_order', input)
     if (error || !orderId) return dbFail(error ?? {})
