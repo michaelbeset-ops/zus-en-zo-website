@@ -178,8 +178,8 @@ const BEZORGKAART = [
   },
   {
     title: "Warme lunch specialiteiten",
-    intro: "Wit of bruin stokbrood of een meergranenbol.",
-    breads: ["Wit stokbrood", "Bruin stokbrood", "Meergranenbol"],
+    intro: "Wit of bruin stokbrood, waldkorn of een focaccia.",
+    breads: ["Wit stokbrood", "Bruin stokbrood", "Waldkorn", "Focaccia"],
     items: [
       { name: "Wrap crispy chicken", noBread: true, desc: "met krokante kip, paprika en kimchimayonaise", price: "10,50" },
       { name: "Hete kip", desc: "met pittige kip volgens Zus & Zo recept, maïs, tomatensalsa en cocktailsaus", price: "12,95" },
